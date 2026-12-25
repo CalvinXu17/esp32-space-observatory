@@ -1,0 +1,31 @@
+# private: where you are and what you received
+.env
+config.json
+data/
+private_words*
+*.tle
+*.sqlite3*
+/collector.sqlite3*
+*.sigmf-*
+*.c6s
+# builds
+build/
+__pycache__/
+*.pyc
+*.so
+*.o
+*.ko
+*.mod*
+*.elf
+.*.cmd
+Module.symvers
+modules.order
+sdkconfig
+sdkconfig.old
+decoders/c6_live_det
+decoders/c6_band_det
+decoders/nr_sync
+decoders/tower_sib1
+decoders/onchip/rx_host
+decoders/onchip/rx_host_ring
+sdio-sdr/pi5_sdio_driver/c6_sdio_read

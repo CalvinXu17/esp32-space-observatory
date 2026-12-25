@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<title>ESP32 Space Observatory</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='3' fill='%2334D399'/%3E%3Ccircle cx='8' cy='8' r='6.5' fill='none' stroke='%2334D399' stroke-opacity='.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="styles.css">
+<script src="three.min.js" defer></script><script src="sky3d.js" defer></script><script src="app.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <h1>ESP32 Space Observatory</h1><span class="tag" id="mode">…</span><span class="tag rx" id="rx" title="The firmware has no command that transmits. Its audit counters are read before and after every recording.">RECEIVE ONLY</span>
+  <div class="figs" id="figs" role="status"></div><time id="clock"></time>
+</header>
+<p class="notice" id="notice" hidden></p>
+<main>
+  <section class="sky" id="p-sky"><header><h2>Sky</h2><span class="cap" id="sky-cap"></span>
+    <div class="seg" id="sky-mode" role="group" aria-label="View"><button data-v="dome" aria-pressed="true">Dome</button><button data-v="globe" aria-pressed="false">Globe</button></div>
+    <div class="seg" id="sky-zoom" role="group" aria-label="Zoom to"><button data-v="leo">LEO</button><button data-v="meo">MEO</button><button data-v="geo">GEO</button></div></header>
+    <div id="sky3d"></div></section>
+  <section class="list" id="p-up"><header><h2>Overhead</h2><span class="cap" id="up-cap"></span></header><div class="scroll"><table id="t-up"></table></div></section>
+  <section class="spec" id="p-spec"><header><h2>Spectrum</h2><span class="cap" id="spec-cap"></span><div class="seg" id="spec-band" role="group" aria-label="Band"></div></header>
+    <canvas id="spectrum" aria-label="Level over frequency, with the antenna and with the antenna switched off"></canvas><canvas id="fall" aria-label="Waterfall, newest sweep on top"></canvas>
+    <p class="key"><i class="em"></i>antenna <i class="pk"></i>highest look <i class="ct"></i>control: antenna switch released <span id="spec-note"></span></p></section>
+  <section class="ctl" id="p-ctl"><header><h2>Receiver</h2></header><dl id="facts"></dl>
+    <form id="orders"><label>Listen first to <select id="focus"></select></label><button type="button" id="pause" aria-pressed="false">Pause</button></form><p class="cap">Both only choose what to listen to. A band is released after 10 minutes.</p></section>
+  <section class="det" id="p-det"><header><h2>Satellites heard on 1992.5 MHz</h2><span class="cap" id="det-cap"></span></header><div class="scroll"><table id="t-det"></table></div></section>
+  <section class="cells" id="p-cell"><header><h2>LTE and 5G cells</h2><span class="cap" id="cell-cap"></span></header><div class="scroll"><table id="t-cell"></table></div></section>
+  <section class="sx" id="p-sx"><header><h2>Satellite radio, 2.33 GHz</h2><span class="cap">level over the empty band edges</span></header><div id="sx"></div></section>
+  <section class="ble" id="p-ble"><header><h2>Bluetooth LE advertising</h2><span class="cap">counted by maker, addresses are never read out</span></header><div class="scroll"><table id="t-ble"></table></div></section>
+  <section class="net" id="p-net"><header><h2>Stations of the network</h2><span class="cap" id="net-cap"></span><button type="button" id="net-show">Show on globe</button></header><div class="scroll"><table id="t-net"></table></div></section>
+  <section class="add" id="p-add" hidden><header><h2>Add-ons</h2><span class="cap">optional external hardware</span></header><div class="scroll"><table id="t-add"></table></div></section>
+</main>
+<dialog id="detail"><form method="dialog"><button aria-label="Close">Close</button></form><h2></h2><pre></pre></dialog>
+<footer>Copyright © 2026 Keven Crick, GPL-3.0. The raw I/Q path is ESP-SDR by Florian Euchner / ESPARGOS.</footer>
+</body>
+</html>

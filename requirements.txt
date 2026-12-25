@@ -1,0 +1,3 @@
+# --demo needs none of these.
+pyserial>=3.5   # live receiver
+numpy>=1.26     # 5G and satellite radio decoders in Python, positioning, samples, tests

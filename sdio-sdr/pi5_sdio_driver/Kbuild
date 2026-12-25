@@ -1,0 +1,2 @@
+obj-m := c6_sdio_sdr.o
+ccflags-y := -I$(src)/../protocol -Wall -Wextra -Wno-unused-parameter

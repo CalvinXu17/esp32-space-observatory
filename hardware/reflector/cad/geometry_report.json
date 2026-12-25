@@ -1,0 +1,284 @@
+{
+ "solid S1_side_A": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    218.0,
+    44.5,
+    25.4
+   ],
+   "cm3": 21.13
+  }
+ },
+ "solid S2_side_B": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    218.28,
+    44.5,
+    25.4
+   ],
+   "cm3": 20.24
+  }
+ },
+ "solid B1_bar_A": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    153.0,
+    15.0,
+    6.2
+   ],
+   "cm3": 4.33
+  }
+ },
+ "solid B2_bar_B": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    146.28,
+    15.0,
+    6.2
+   ],
+   "cm3": 4.03
+  }
+ },
+ "solid T1_trim_corner_A": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    110.78,
+    114.78,
+    2.8
+   ],
+   "cm3": 4.17
+  }
+ },
+ "solid T2_trim_corner_B": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    110.78,
+    114.78,
+    2.8
+   ],
+   "cm3": 4.17
+  }
+ },
+ "solid T3_trim_long": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    15.0,
+    213.0,
+    2.8
+   ],
+   "cm3": 4.3
+  }
+ },
+ "solid T4_trim_short": {
+  "ok": true,
+  "value": {
+   "valid": true,
+   "naked_edges": 0,
+   "non_manifold_edges": 0,
+   "size_mm": [
+    101.0,
+    15.0,
+    2.8
+   ],
+   "cm3": 2.11
+  }
+ },
+ "plate Plate_1_Frame_Segments": {
+  "ok": true,
+  "value": {
+   "parts": 6,
+   "smallest_gap_mm": 6.0,
+   "bed_extent_mm": [
+    9.0,
+    19.0,
+    247.0,
+    237.3
+   ],
+   "z_min": 0.0,
+   "tallest_mm": 25.4
+  }
+ },
+ "plate Plate_2_Bars_and_Edge_Guard": {
+  "ok": true,
+  "value": {
+   "parts": 10,
+   "smallest_gap_mm": 6.0,
+   "bed_extent_mm": [
+    13.2,
+    9.2,
+    250.6,
+    233.0
+   ],
+   "z_min": 0.0,
+   "tallest_mm": 6.2
+  }
+ },
+ "16 separately named parts on the plates": {
+  "ok": true,
+  "value": [
+   "B1_bar_A_1",
+   "B1_bar_A_2",
+   "S1_side_A_1",
+   "S2_side_B_1",
+   "S1_side_A_2",
+   "S2_side_B_2",
+   "T1_trim_corner_A_1",
+   "T2_trim_corner_B_1",
+   "T1_trim_corner_A_2",
+   "T2_trim_corner_B_2",
+   "B2_bar_B_1",
+   "B2_bar_B_2",
+   "T3_trim_long_1",
+   "T3_trim_long_2",
+   "T4_trim_short_1",
+   "T4_trim_short_2"
+  ]
+ },
+ "frame outside size and stand-off 44.5 mm": {
+  "ok": true,
+  "value": {
+   "width": 310.0,
+   "height": 430.0,
+   "foot_z": 0.0,
+   "mesh_ledge_z": 44.5
+  }
+ },
+ "sticker to mesh ledge 45.0 mm": {
+  "ok": true,
+  "value": "44.5 printed + 1.0 tape - 0.5 sticker"
+ },
+ "only the side feet touch the glass, 25.4 mm wide each": {
+  "ok": true,
+  "value": {
+   "x_ranges": [
+    [
+     -155.0,
+     -129.6
+    ],
+    [
+     129.6,
+     155.0
+    ]
+   ],
+   "contact_cm2": 218.3
+  }
+ },
+ "280 x 400 opening is clear": {
+  "ok": true,
+  "value": "0 mm3 inside"
+ },
+ "opening is exactly that size on both axes": {
+  "ok": true,
+  "value": "parts start at 140.0 and 200.0 mm from centre"
+ },
+ "open tunnel, top and bottom": {
+  "ok": true,
+  "value": {
+   "clear_width": 259.2,
+   "clear_height": 38.3
+  }
+ },
+ "20 insert bores, 3.2 mm x 5.0 mm deep": {
+  "ok": true,
+  "value": {
+   "count": 20,
+   "bottom_z": [
+    39.5
+   ],
+   "depth": 5.0
+  }
+ },
+ "20 trim holes 2.4 mm, centred on the bores": {
+  "ok": true,
+  "value": {
+   "count": 20,
+   "worst_offset_mm": 0.0
+  }
+ },
+ "2.0 mm of plastic all round every bore": {
+  "ok": true,
+  "value": "0.9990 of a full 2.0 mm ring"
+ },
+ "0.5 mm x 45 deg lead-in on every bore": {
+  "ok": true,
+  "value": 20
+ },
+ "no two assembled parts overlap": {
+  "ok": true,
+  "value": {
+   "pairs": 32,
+   "worst_mm3": 0
+  }
+ },
+ "dovetail clearance 0.20 to 0.25 mm per side": {
+  "ok": true,
+  "value": {
+   "side splice": 0.22,
+   "bar splice": 0.22,
+   "bar to side": 0.22,
+   "bar to side, other end": 0.22,
+   "trim long joint": 0.22,
+   "trim short joint": 0.22
+  }
+ },
+ "edge guard: closed 2.2 mm lip outside the wire ends, mesh pocket, pinch ridge": {
+  "ok": true,
+  "value": {
+   "lip_closed": 0.9988,
+   "ridge_closed": 0.9987,
+   "pocket_mm": 0.6,
+   "ridge_gap_mm": 0.2
+  }
+ },
+ "298 x 418 sheet drops in without touching a wall or screw": {
+  "ok": true,
+  "value": "0 mm3"
+ },
+ "slices with no supports, no warnings, at most 160 g": {
+  "ok": true,
+  "value": {
+   "petg": {
+    "grams": 149.4,
+    "time_s": 19134,
+    "plates": 2,
+    "supports": 0.0,
+    "warnings": 0
+   },
+   "pla": {
+    "grams": 150.5,
+    "time_s": 18959,
+    "plates": 2,
+    "supports": 0.0,
+    "warnings": 0
+   }
+  }
+ }
+}

@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""check_decoders.py: every decoder on the synthetic recordings: what is in them must come out, bit for bit, and the negative controls must stay empty.
+Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
+import json, os, pathlib, struct, subprocess, sys, tempfile
+R = pathlib.Path(__file__).resolve().parent.parent; D, S = R / "decoders", R / "samples"; sys.path[:0] = [str(D), str(S)]
+import make_samples as M, rrc, sched_sib1, sib1_check
+bad = []
+
+
+def check(what, ok): print("PASS" if ok else "FAIL", what, flush=True); ok or bad.append(what)
+def run(*a, **env): r = subprocess.run([str(x) for x in a], capture_output=True, text=True, env={**os.environ, **env}); assert r.returncode == 0, (a, r.stderr[-300:]); return r.stdout
+def js(*a, **env): return json.loads(run(*a, **env))
+def build(d, name, src, *f): run("gcc", "-O2", "-std=gnu11", "-ffast-math", "-w", *f, "-o", d / name, *[D / s for s in src], "-lm"); return d / name
+
+
+sat = S / "d2c_1997.bin"; want = {c.pci: c.sib1_hex for c in M.SKY}; A = js(D / "c6_live_det", sat, 2.5); got = {c["pci"]: c for c in A["cells"]}
+check("satellites: 3 cells, all SIB1 bytes exact, DCI 1A confirmed", {k: c["sib1_hex"] for k, c in got.items()} == want and all(c["dci_1a_confirmed"] for c in got.values()))
+check("satellites: Doppler within 10 Hz, delay within 0.5 us", all(abs(got[c.pci]["doppler_hz"] - c.f) <= 10 and abs(got[c.pci]["delay_us"] - c.tau * 1e6) < .5 for c in M.SKY))
+check("SIB1 parses: network 001-01, satellites 90007 and 90031", {(rrc.message(h)["enb_id"], rrc.message(h)["plmn_IdentityList"][0]["mcc"]) for h in want.values()} == {(90007, "001"), (90031, "001")})
+P = sched_sib1.plan(str(sat), A, 2.5); T, frac, phi0, _ = P[2]; g = 160e6 * (1 + 2.5e-6); hits = sched_sib1.verify_hits(P[1], 2.5, [k * T + (k * frac >> 16) + phi0 for k in range(300, 500)]); c = next(c for c in M.SKY if c.pci == P[0]); ok = 0
+for k in range(300, 500):                                                  # against the generator, not against the planner's own formula: is subframe 5 of an even frame inside the snapshot?
+    t = (k * T + (k * frac >> 16) + phi0) / g; d = t - c.tr; u = t - (c.tau - (c.f * d + .5 * c.a * d * d) / c.mhz * 1e-6); n = round((u - .005) / .02); ok += -2e-5 < n * .02 + .005 - u + 16e-6 and n * .02 + .006 - u <= 16380 / 16e6 + 2e-6
+check("40 ms lock: 200 of 200 snapshots hold all of SIB1 (%s, generator says %d)" % (hits, ok), hits == (200, 0, 200) and ok == 200)
+with tempfile.TemporaryDirectory() as t:
+    t = pathlib.Path(t); src = ("c6_live_det.c", "ltedec.c")
+    for name, f in (("wrong RNTI", "-DSI_RNTI=0xFFFEu"), ("cell ID + 1", "-DSIB_ID=1"), ("odd frames", "-DSIB_FRAME=1")): check("control, " + name + ": no SIB1", not any(q["sib1_hex"] for q in js(build(t, "x", src, f), sat, 2.5)["cells"]))
+    b = sat.read_bytes(); L = 16444 + 5; r = __import__("random").Random(1); F = [bytearray(b[i:i + L]) for i in range(0, len(b), L)]
+    for q in F: q[21:29] = struct.pack("<Q", struct.unpack("<Q", q[21:29])[0] + r.randrange(1600000))
+    (t / "s.bin").write_bytes(b"".join(F)); check("control, start times shuffled: no cell", js(D / "c6_live_det", t / "s.bin", 2.5)["cells"] == [])
+    ev = lambda exe, f=sat: [json.loads(l) for l in run(exe, f, 2.5).splitlines()]; E = {n: ev(D / "onchip" / n) for n in ("rx_host", "rx_host_ring")}; sib = {n: {e["pci"]: e["hex"] for e in L if e["ev"] == "sib1"} for n, L in E.items()}
+    check("on-chip receiver, integers only: MIB of all 3 cells", all({e["pci"] for e in L if e["ev"] == "mib"} == set(want) for L in E.values())); check("on-chip receiver: SIB1 identical to the floating-point decoder (%d and %d of 3)" % (len(sib["rx_host"]), len(sib["rx_host_ring"])), sib["rx_host_ring"] == want and sib["rx_host"] and sib["rx_host"].items() <= want.items())
+    check("control, on-chip receiver with shuffled times: nothing decoded", not any(e["ev"] in ("mib", "sib1") for n in E for e in ev(D / "onchip" / n, t / "s.bin")))
+low = S / "lte_2140.bin"; C = js(D / "c6_band_det", "lte", low, 2140, 2.5)["cells"]; check("LTE tower: MIB, 10 MHz, 1 port", [(c["fc_mhz"], c["pci"], c["bw_mhz"], c["ports"], c["tier"]) for c in C] == [(2142.0, 150, 10, 1, "MIB")])
+W = js(D / "tower_sib1", low, 2140, 2.5)["cells"]; check("LTE tower: SIB1 bytes exact, every field and padding bit checked", [w.get("raw_hex") for w in W] == [M.TOWER.sib1_hex] and sib1_check.check(W[0]["raw_hex"])["complete_with_zero_padding"]); check("control, wrong RNTI and shuffled snapshots: no SIB1", not any(c.get("raw_hex") for e in ({"RNTI": "0xFFFE"}, {"SHUFFLE": "3"}) for c in js(D / "tower_sib1", low, 2140, 2.5, **e)["cells"]))
+nr = S / "nr_2140.bin"; N = js(D / "nr_sync", nr, 2140, 2.5, 15)["cells"]; check("5G: PSS and SSS give cell 123 at 2141.05 MHz", [(c["fc_mhz"], c["pci"]) for c in N] == [(2141.05, 123)]); check("control, a sequence no cell uses: nothing", js(D / "nr_sync", nr, 2140, 2.5, 15, NR_CTL="20")["cells"] == [])
+Q = js("python3", "-B", D / "nr/nr_decode.py", nr, 2141.05, 15, 123, 124, "--ppm", 2.5)["cells"]; X = M.NR(); check("5G: MIB, control message, SIB1 bytes exact", Q[0]["mib_blocks"] == 20 and Q[0]["sib1"]["hex"] == X.sib1_hex and Q[0]["sib1"]["cells"][0]["plmn"] == ["001-01"]); check("control, wrong cell ID: no MIB", Q[1]["mib_blocks"] == 0)
+B = js(D / "c6_band_det", "ble", S / "ble_2404.bin", 2404, 37); check("Bluetooth LE: 24 of 24 packets, no address in the output", B["crc_ok"] == 24 and B["companies"] == [["FFFF", 24]] and "address" not in json.dumps(B))
+Z = {c["mhz"]: c["found"] for c in js("python3", "-B", D / "siriusxm/sdars.py", S / "sdars_2333.bin", "--ppm", 2.5)["carriers"]}; check("satellite radio format: 2 carriers found, the empty place stays empty", Z == {2330.207: True, 2333.465: False, 2335.305: True}); check("control, random phases: no carrier", not any(c["found"] for c in js("python3", "-B", D / "siriusxm/sdars.py", S / "sdars_2333.bin", "--ppm", 2.5, "--control")["carriers"]))
+print("PASS" if not bad else "%d FAILED: %s" % (len(bad), bad)); sys.exit(bool(bad))

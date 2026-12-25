@@ -1,0 +1,74 @@
+"""spacecraft.py: the satellites overhead, who runs them and what they are. Orbital elements are public files of CelesTrak, fetched once a day (Direct to Cell every 4 hours); without a network the last good copy is used.
+Operator, type and generation come from the table RULES below (name of the satellite -> text), launch number and orbit from the elements themselves. Standard library only.
+sgp4_passes.py leaves out the pull of Moon and Sun; against the reference library that costs at most 0.23 degrees within a day, also for GPS and geostationary orbits (checked 2026-12-25).
+Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
+import math, os, re, time, urllib.parse, urllib.request
+import sgp4_passes as P
+URL = "https://celestrak.org/NORAD/elements/gp.php?%s&FORMAT=tle"
+# id: name, downlink used for the Doppler prediction in MHz, queries, names to keep
+GROUPS = {
+    "d2c": ("Starlink Direct to Cell", 1992.5, ["GROUP=starlink"], r"\[DTC\]"),
+    "sxm": ("SiriusXM", 2332.5, ["NAME=SXM", "NAME=XM-5", "NAME=FM-5", "NAME=FM-6"], r"^(SXM-\d+|XM-5\b|FM-[56]\b)"),
+    "gps": ("GPS", 1575.42, ["GROUP=gps-ops"], None), "glo": ("GLONASS", 1602.0, ["GROUP=glo-ops"], None), "gal": ("Galileo", 1575.42, ["GROUP=galileo"], None), "bds": ("BeiDou", 1561.098, ["GROUP=beidou"], None),
+    "iss": ("Stations", 145.8, ["GROUP=stations"], r"^(ISS \(ZARYA\)|CSS \(TIANHE\))"),
+    "wx": ("Weather", 1700.0, ["GROUP=weather"], r"^(NOAA|METEOR|METOP|GOES|EWS-G|DMSP|WSF|FENGYUN|HIMAWARI|METEOSAT|ELEKTRO|ARKTIKA|MTG)"),
+    "com": ("Iridium, Globalstar, AST", 1626.0, ["GROUP=iridium-NEXT", "GROUP=globalstar", "GROUP=ast"], None)}
+FREQ = (("IRIDIUM", 1626.0), ("GLOBALSTAR", 2491.0), ("NOAA 2", 7812.0), ("METEOR", 137.9), ("CSS", 400.0))
+RULES = [(re.compile(a), b, c) for a, b, c in (
+    (r"^DEMO", "nobody", "invented for the demo"), (r"^STARLINK", "SpaceX", "Starlink v2 Mini, Direct to Cell"), (r"^SXM-7", "SiriusXM", "Maxar SSL-1300, radio payload failed in 2021"), (r"^SXM-", "SiriusXM", "Maxar SSL-1300"), (r"^XM-5", "SiriusXM", "Loral SSL-1300, spare"), (r"^FM-", "SiriusXM", "Sirius FM, Loral SSL-1300"),
+    (r"^GPS BIIRM", "US Space Force", "GPS Block IIR-M"), (r"^GPS BIIR", "US Space Force", "GPS Block IIR"), (r"^GPS BIIF", "US Space Force", "GPS Block IIF"), (r"^GPS BIII", "US Space Force", "GPS Block III"),
+    (r"^COSMOS .*K\)", "Roscosmos", "GLONASS-K"), (r"^COSMOS", "Roscosmos", "GLONASS-M"), (r"^GSAT01", "European Union, ESA", "Galileo IOV"), (r"^GSAT02", "European Union, ESA", "Galileo FOC"), (r"^BEIDOU-3", "China, CNSA", "BeiDou-3"), (r"^BEIDOU", "China, CNSA", "BeiDou-2"),
+    (r"^ISS", "NASA, Roscosmos, ESA, JAXA, CSA", "International Space Station"), (r"^CSS", "China, CMSA", "Tiangong space station"), (r"^NOAA", "NOAA", "JPSS polar orbiter"), (r"^GOES", "NOAA", "GOES-R geostationary"), (r"^EWS-G", "US Space Force", "former GOES, geostationary"),
+    (r"^DMSP|^WSF", "US Space Force", "military weather satellite"), (r"^METEOR", "Roscosmos", "Meteor-M polar orbiter"), (r"^ELEKTRO|^ARKTIKA", "Roscosmos", "weather satellite"), (r"^METOP", "EUMETSAT", "MetOp polar orbiter"), (r"^METEOSAT|^MTG", "EUMETSAT", "Meteosat geostationary"),
+    (r"^FENGYUN", "China, CMA", "Fengyun weather satellite"), (r"^HIMAWARI", "Japan, JMA", "Himawari geostationary"), (r"^IRIDIUM", "Iridium", "Iridium NEXT, Thales Alenia Space"), (r"^GLOBALSTAR", "Globalstar", "second generation, Thales Alenia Space"),
+    (r"^BLUEWALKER", "AST SpaceMobile", "BlueWalker 3 test satellite"), (r"^BLUEBIRD|^SPACEMOBILE", "AST SpaceMobile", "BlueBird"), (r".*", "not listed", "not listed"))]
+
+
+def fetch(gid, folder, log=print):
+    """today's elements of one group, or the last good copy -> list of (name, line 1, line 2)"""
+    path = "%s/%s.tle" % (folder, gid); os.makedirs(folder, mode=0o750, exist_ok=True); age = time.time() - os.path.getmtime(path) if os.path.exists(path) else 1e9
+    limit = 14400 if gid == "d2c" else 86400
+    if age > limit:
+        b = ""
+        try:
+            for q in GROUPS[gid][2]:
+                with urllib.request.urlopen(urllib.request.Request(URL % q, headers={"User-Agent": "esp32-space-observatory"}), timeout=30) as r: t = r.read(16 << 20).decode("ascii", "replace").replace("\r", "")
+                b += t if t.count("\n1 ") else ""; time.sleep(1)
+            if not b: raise ValueError("no elements")
+            with open(path + ".tmp", "w") as f: f.write(b)
+            os.replace(path + ".tmp", path)
+        except (OSError, ValueError) as e:
+            log("elements of", gid, "not refreshed:", type(e).__name__, e)
+            if os.path.exists(path): os.utime(path, (time.time() - limit + 7200,) * 2)      # ask again in two hours; the age shown to people comes from the elements
+    try: L = [l.rstrip() for l in open(path)]
+    except FileNotFoundError: return []
+    keep = re.compile(GROUPS[gid][3] or "."); out = {}
+    for i in range(0, len(L) - 2, 3):
+        if L[i + 1][:2] == "1 " and L[i + 2][:2] == "2 " and keep.search(L[i]): out[L[i + 1][2:7]] = (L[i].split("[")[0].strip(), L[i + 1], L[i + 2])
+    return list(out.values())
+
+
+class Craft:
+    def __init__(s, gid, name, a, b):
+        s.sat = P.Sat(name, a, b); s.gid, s.name, s.norad = gid, name, s.sat.norad; y = a[9:11].strip(); s.cospar = "%s%s-%s" % ("19" if int(y) > 56 else "20", y, a[11:17].strip()) if y else None
+        s.inc = round(math.degrees(s.sat.i), 1); s.period = 2 * math.pi / s.sat.n; s.mhz = next((f for k, f in FREQ if name.startswith(k)), GROUPS[gid][1]); s.operator, s.type = next((o, t) for r, o, t in RULES if r.search(name))
+
+    def look(s, t):
+        """elevation, azimuth, range km, Doppler Hz at its own frequency, altitude km, speed km/s"""
+        el, az, km, fd = P.look(s.sat, t); r, v = s.sat.rv(t); return el, az, km, fd * s.mhz * 1e6 / P.FC, math.dist(r, (0, 0, 0)) - 6371.0, math.dist(v, (0, 0, 0))
+
+    def card(s): return [s.norad, s.cospar, s.operator, s.type, s.inc, round((s.sat.a0 - 1) * P.RE), round(s.period, 1)]
+
+
+def catalogue(folder, log=print, groups=GROUPS):
+    out = []
+    for gid in groups:
+        for t in fetch(gid, folder, log):
+            try: out.append(Craft(gid, *t))
+            except (ValueError, ZeroDivisionError): log("bad elements:", t[0])
+    return out
+
+
+def parse(gid, text):
+    """elements that are already here, for example the invented ones of positioning/demo_constellation.py"""
+    L = text.splitlines(); return [Craft(gid, L[i].split("[")[0].strip(), L[i + 1], L[i + 2]) for i in range(0, len(L) - 2, 3)]

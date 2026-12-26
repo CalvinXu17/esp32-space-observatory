@@ -18,6 +18,8 @@ __pycache__/
 *.mod*
 *.elf
 .*.cmd
+.venv
+.vscode
 Module.symvers
 modules.order
 sdkconfig

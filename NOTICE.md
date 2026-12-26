@@ -9,6 +9,7 @@ Copyright (C) 2026 Keven Crick. This repository is licensed under the **GNU Gene
 | `sdio-sdr/pi5_sdio_driver/c6_sdr_link.h` | GPL-2.0-only or GPL-3.0-only | this project |
 | `sdio-sdr/protocol/c6sdr_proto.h` | GPL-2.0-only, GPL-3.0-only or MIT | this project |
 | `observatory/static/three.min.js` | MIT ([text](LICENSES/MIT-three.js.txt)) | three.js authors |
+| letter outlines in `observatory/frame_font.py` | OFL-1.1 ([text](LICENSES/OFL-1.1-Inter.txt)) | Inter 4.1, The Inter Project Authors |
 | tables in `decoders/nr/tables38212.py` (first two) and `decoders/nr/5G_bg2.csv` | Apache-2.0 ([text](LICENSES/Apache-2.0.txt), [notice](LICENSES/NOTICE-sionna.txt)) | NVIDIA Sionna |
 | coastlines, lakes, borders, cities in `observatory/static/sky3d.js` | public domain | Natural Earth |
 | stars in `observatory/static/sky3d.js` | public domain | Yale Bright Star Catalogue, 1,200 brightest |

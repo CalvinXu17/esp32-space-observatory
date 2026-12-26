@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""test_network.py: the optional network. Off by default means off: with AGGREGATOR_URL empty no connection is made and no key is created. Then a round trip through a real
+"""test_network.py: the page, the pictures for photo frames, and the optional network. Off by default means off: with AGGREGATOR_URL empty no connection is made and no key is created. Then a round trip through a real
 collector on a free local port, the rounding of places, and everything the collector must refuse. Exit code 0 only if all holds. Pure standard library.
 Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
-import copy, http.client, importlib.util, json, os, pathlib, random, re, socket, subprocess, sys, tempfile, threading, time
+import copy, http.client, importlib.util, json, os, pathlib, random, re, socket, struct, subprocess, sys, tempfile, threading, time, zlib
 R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / "observatory"))
-import federation, server as page, settings
+import federation, frame_render, server as page, settings
 schema = federation.schema
 spec = importlib.util.spec_from_file_location("collector_server", R / "collector/server.py"); collector = importlib.util.module_from_spec(spec); spec.loader.exec_module(collector)
 bad = []
@@ -29,7 +29,23 @@ with tempfile.TemporaryDirectory() as d:
     s, K = ask(port, "GET", "/api/sky"); check("demo sky: heard satellites are above the horizon", sum(c["heard"] is not None and c["heard"]["tier"] == "decoded" for c in K["up"]) == 2)
     check("a foreign host name is refused", ask(port, "GET", "/api/state", Host="evil.example")[0] == 421); J = {"Content-Type": "application/json"}
     check("order: listen to a band", ask(port, "POST", "/api/rx/focus", '{"band":"2320-2345"}', **J)[0] == 200 and ask(port, "GET", "/api/state")[1]["focus"] == "2320-2345"); check("orders outside the list are refused", [ask(port, "POST", p, b, **J)[0] for p, b in (("/api/rx/focus", '{"band":"915"}'), ("/api/tx/send", "{}"), ("/api/rx/pause", '{"paused":1}'))] == [400, 404, 404])
-    check("orders from another web page are refused", ask(port, "POST", "/api/rx/focus", '{"band":"auto"}', Origin="http://evil.example", **J)[0] == 403 and ask(port, "POST", "/api/rx/focus", '{"band":"auto"}')[0] == 403); stop.set(); H.shutdown()
+    check("orders from another web page are refused", ask(port, "POST", "/api/rx/focus", '{"band":"auto"}', Origin="http://evil.example", **J)[0] == 403 and ask(port, "POST", "/api/rx/focus", '{"band":"auto"}')[0] == 403)
+    # 2a. photo frames and the kiosk page
+    for p, w in (("/kiosk", b"kiosk.js"), ("/kiosk.js", b"api/kiosk/config"), ("/manifest.webmanifest", None), ("/icon.svg", b"<svg"), ("/icon.png", b"\x89PNG")): s, b = ask(port, "GET", p); check("GET %s" % p, s == 200 and (b["display"] == "standalone" and b["background_color"] == "#000000" if w is None else w in b))
+
+    def picture(q, kind="png"):
+        """-> width, height, bits per pixel, pixels as rows"""
+        s, b = ask(port, "GET", "/api/frame.%s?%s" % (kind, q)); assert s == 200, (q, b)
+        if kind == "bmp": n, _, _, at, _, w, h, _, bits = struct.unpack_from("<IHHIIiiHH", b, 2); assert b[:2] == b"BM" and n == len(b) == at + (w * bits + 31) // 32 * 4 * h; return w, h, bits, b[at:]
+        assert b[:8] == b"\x89PNG\r\n\x1a\n" and b[12:16] == b"IHDR" and b[-8:-4] == b"IEND"; w, h, depth, color = struct.unpack_from(">IIBB", b, 16); n = struct.unpack_from(">I", b, 33)[0]; d = zlib.decompress(b[41:41 + n]); assert len(d) == h * (1 + (w * depth * (3 if color == 2 else 1) + 7) // 8); return w, h, depth * (3 if color == 2 else 1), d
+    P = {q: picture(q) for q in ("", "w=480&h=320", "palette=eink", "palette=eink&bits=1", "rotate=90", "view=radar", "view=sky", "view=decodes&preset=1024x600", "w=481&h=323&palette=eink")}; check("pictures: size and kind as asked, and something is on them", [v[:3] for v in P.values()] == [(800, 480, 24), (480, 320, 24), (800, 480, 2), (800, 480, 1), (800, 480, 24), (800, 480, 24), (800, 480, 24), (1024, 600, 24), (481, 323, 2)] and all(len(set(v[3])) > 2 for v in P.values()))
+    check("pictures as BMP", [picture(q, "bmp")[:3] for q in ("", "w=481&h=320", "palette=eink", "palette=eink&bits=1")] == [(800, 480, 24), (481, 320, 24), (800, 480, 8), (800, 480, 1)]); check("pictures: size is held within limits, nonsense is refused", picture("w=999999&h=1")[:2] == (1920, 160) and picture("w=-5&h=99999999")[:2] == (240, 1080) and {ask(port, "GET", "/api/frame.png?" + q)[0] for q in ("w=abc", "w=1e3", "view=../x", "palette=red", "rotate=45", "bits=7", "&".join("a%d=1" % i for i in range(50)))} == {400})
+    look = lambda q, **h: ask(port, "POST", "/api/kiosk/config", json.dumps(q), **{**J, **h}); K0 = ask(port, "GET", "/api/kiosk/config")[1]; s, K1 = look(dict(preset="480x320", view="radar", refresh_s=60, title="Hall #2")); check("frames follow the settings of the page", s == 200 and K1 == {**K0, "preset": "480x320", "view": "radar", "refresh_s": 60, "title": "Hall #2"} == ask(port, "GET", "/api/kiosk/config")[1] and picture("")[:2] == (480, 320) and picture("w=800&h=480")[:2] == (800, 480))
+    check("settings outside the list are refused and change nothing", {look(q)[0] for q in (dict(view="x"), dict(refresh_s=4), dict(refresh_s=301), dict(refresh_s=True), dict(refresh_s="30"), dict(rotate=45), dict(rotate=False), dict(preset="9999x9999"), dict(show_bands=1), dict(title="<b>"), dict(title="x" * 33), dict(title="a\n"), dict(palette=["dark"]), dict(lat=1), dict(view="sky", zzz=1), {}, [], None)} == {400} and ask(port, "GET", "/api/kiosk/config")[1] == K1)
+    check("settings from another web page or host name are refused", look(dict(view="sky"), Origin="http://evil.example")[0] == look(dict(view="sky"), Origin="null")[0] == look(dict(view="sky"), Host="evil.example")[0] == ask(port, "POST", "/api/kiosk/config", '{"view":"sky"}')[0] == 403 and ask(port, "GET", "/api/frame.png", Host="evil.example")[0] == ask(port, "GET", "/kiosk", Host="evil.example")[0] == 421)
+    st = H.app["store"].state(); st["health"] = {**st["health"], "state": "no board", "what": "could not open /dev/secret-port", "port": "/dev/secret-port"}; t = json.dumps(frame_render.scene(st, H.app["sky"].now, time.time(), True)); check("a picture gets no place, port, area code, cell number, frame number or Doppler", H.app["sky"].now["up"] and not any(w in t for w in ("51.507", "0.1278", "secret", "tac", "cell_id", "enb", "plmn", "raw", "dop", "delay", "port", "lat", "lon")))
+    f = pathlib.Path(d) / "kiosk.json"; check("demo settings stay in memory", not f.exists()); c = frame_render.Config(f); c.set(dict(view="sky")); check("live settings survive a restart, for this user only; a damaged file is not used", frame_render.Config(f).now["view"] == "sky" and f.stat().st_mode & 0o777 == 0o600 and (f.write_text('{"view":"sky","x":1}'), frame_render.Config(f).now)[1] == frame_render.DEFAULTS)
+    stop.set(); H.shutdown()
     # 2b. on the local network: the options, who may ask, and a foreign package called schema (ESP-IDF has one) that must not get in the way
     v = lambda **e: (lambda c: (c["HTTP_HOST"], c["HTTP_PORT"]))(settings.load(e, root=pathlib.Path(d))); check("address: this computer only by default, OBSERVATORY_HOST and OBSERVATORY_PORT change it", v() == ("127.0.0.1", 8080) and v(OBSERVATORY_HOST="0.0.0.0", OBSERVATORY_PORT="9000") == ("0.0.0.0", 9000))
     (pathlib.Path(d) / ".env").write_text("OBSERVATORY_HOST=0.0.0.0\n"); check("the same from .env", v() == ("0.0.0.0", 8080)); (pathlib.Path(d) / ".env").unlink(); (pathlib.Path(d) / "other").mkdir(); (pathlib.Path(d) / "other/schema.py").write_text("")

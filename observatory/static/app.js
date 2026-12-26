@@ -81,8 +81,26 @@ async function state() {
   const B = $('#spec-band'), C = S.choices.filter(c => !['auto', '1992.5'].includes(c)); if (B.children.length !== C.length) { B.replaceChildren(); if (!C.includes(band)) { band = C[0]; rows = []; } for (const c of C) { const b = el('button', c); b.dataset.v = c; b.setAttribute('aria-pressed', c === band); b.onclick = () => pick(c); B.append(b); } }
   const t = S.bands[band]?.ts_utc; if (t && t !== rows.at(-1)?.[0]) rows = await get(`api/history?band=${band}`); receiver(); lists(); spectrum(); network();
 }
+/* ---- photo frame and kiosk: what all of them show is set here ---- */
+let F = null, seen = 0; const PLACES = [['kiosk', 'Full-screen page, for a tablet, a phone or a second monitor'], ['api/frame.png', 'Picture, for photo frames, e-ink and Home Assistant'], ['api/frame.bmp', 'The same as BMP, for small ESP32 displays']];
+function frame() {
+  for (const b of $('#fr-form').querySelectorAll('button')) { const k = b.dataset.k || b.parentNode.dataset.k; b.setAttribute('aria-pressed', b.dataset.k ? F[k] : String(F[k]) === b.dataset.v); }
+  const p = $('#fr-pace'), t = $('#fr-title'); if (document.activeElement !== p) p.value = F.refresh_s; $('#fr-pace-o').textContent = `${p.value} s`; if (document.activeElement !== t) t.value = F.title; const [w, h] = F.preset.split('x'), i = $('#fr-img'); i.width = w; i.height = h; i.src = `api/frame.png?at=${Date.now()}`; seen = Date.now();
+}
+async function set(q) {
+  const r = await fetch('api/kiosk/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(q) }).catch(() => null), a = r && await r.json().catch(() => ({}));
+  if (r?.ok) { F = a; frame(); } $('#fr-note').textContent = r?.ok ? 'Saved. Kiosk screens follow within seconds, pictures at their next visit.' : `Not saved: ${a?.error || 'the server does not answer'}`;
+}
+/* the clipboard interface exists only on https and on localhost; in a home network the old way does it */
+async function copy(text) { try { await navigator.clipboard.writeText(text); return true; } catch { const t = el('textarea', text); t.readOnly = true; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.append(t); t.select(); t.setSelectionRange(0, text.length); let ok = false; try { ok = document.execCommand('copy'); } catch { /* not allowed: say so */ } t.remove(); return ok; } }
+$('#frame').ontoggle = async () => { if ($('#frame').open) try { F = await get('api/kiosk/config'); frame(); } catch { $('#fr-note').textContent = 'The server does not answer'; } };
+$('#fr-form').onsubmit = e => e.preventDefault(); $('#fr-form').onclick = e => { const b = e.target.closest('button'); if (!b || !F) return; const k = b.dataset.k || b.parentNode.dataset.k; set({ [k]: b.dataset.k ? !F[k] : k === 'rotate' ? +b.dataset.v : b.dataset.v }); };
+$('#fr-pace').oninput = e => { $('#fr-pace-o').textContent = `${e.target.value} s`; }; $('#fr-pace').onchange = e => set({ refresh_s: +e.target.value }); $('#fr-title').onchange = e => e.target.checkValidity() ? set({ title: e.target.value.trim() }) : ($('#fr-note').textContent = `Title: ${e.target.title}`);
+$('#fr-urls').append(...PLACES.map(([p, what]) => { const li = el('li'), u = new URL(p, location.href).href, b = el('button', 'Copy'); b.type = 'button'; b.setAttribute('aria-label', `Copy ${u}`); b.onclick = async () => { b.textContent = await copy(u) ? 'Copied' : 'Select it by hand'; setTimeout(() => { b.textContent = 'Copy'; }, 2000); }; li.append(el('code', u), el('span', what, 'cap'), b); return li; }));
+if (/^(localhost|127\.|\[::1\])/.test(location.hostname)) $('#fr-urls').append(el('li', 'These addresses work only on this computer. To let a frame in your network reach them, start the server with --host 0.0.0.0 and open this page under the address of this computer.', 'cap'));
+
 const every = (f, ms) => setInterval(() => document.hidden || f().catch(() => {}), ms), skyload = async () => { K = await get('api/sky'); sky(); }, stations = async () => { N = await get('api/stations'); dome?.setStations(N); if (S) network(); };
 $('#sky-mode').onclick = e => { const v = e.target.dataset?.v; if (!v) return; for (const b of e.currentTarget.children) b.setAttribute('aria-pressed', b === e.target); dome?.setMode(v); }; $('#sky-zoom').onclick = e => e.target.dataset?.v && dome?.zoomPreset(e.target.dataset.v);
 $('#net-show').onclick = () => { $('#sky-mode [data-v=globe]').click(); dome?.zoomPreset('meo'); $('#p-sky').scrollIntoView({ behavior: 'smooth' }); }; $('#focus').onchange = e => order('api/rx/focus', { band: e.target.value }); $('#pause').onclick = () => order('api/rx/pause', { paused: !S.paused }); addEventListener('resize', () => S && spectrum()); setInterval(() => { $('#clock').textContent = new Date(now()).toISOString().slice(11, 19) + ' UTC'; }, 1000);
-(async () => { await state(); await stations().catch(() => {}); await skyload().catch(() => {}); every(state, 3000); every(skyload, 15000); every(stations, 60000); setTimeout(() => skyload().catch(() => {}), 4000); })();
+(async () => { await state(); await stations().catch(() => {}); await skyload().catch(() => {}); every(state, 3000); every(skyload, 15000); every(stations, 60000); every(async () => { if ($('#frame').open && F && Date.now() - seen > F.refresh_s * 1000) { F = await get('api/kiosk/config'); frame(); } }, 5000); setTimeout(() => skyload().catch(() => {}), 4000); })();
 })();

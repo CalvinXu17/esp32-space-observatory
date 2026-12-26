@@ -2,17 +2,18 @@
 """server.py [--demo] [--host ADDRESS] [--port N]: the observatory in one command. Receives with an ESP32-C6 or ESP32-S3 and shows it on http://127.0.0.1:8080/
 
 --demo needs no hardware, no compiler, no NumPy and no network: it replays the records that the live receiver made from synthetic signals (samples/demo_feed.jsonl) under an invented sky.
-The page can ask for a band and pause. There is no request that transmits, because there is nothing behind this server that could.
+/kiosk is the same for a screen on the wall, /api/frame.png and /api/frame.bmp for a photo frame (frame_render.py).
+The page can ask for a band and pause, and choose how the frames look. There is no request that transmits, because there is nothing behind this server that could.
 Everything stays on this computer. Two things use the network: orbital elements from CelesTrak in live mode, and a collector if you name one (AGGREGATOR_URL, NETWORK_VIEW_URL; empty by default).
 The page has no login and shows where your antenna is. --host 0.0.0.0 shows it to your whole local network; never put it on the internet. Pure standard library, live mode also pyserial.
 Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
-import argparse, collections, datetime, ipaddress, json, os, pathlib, re, socket, sys, threading, time, urllib.parse
+import argparse, collections, datetime, functools, ipaddress, json, os, pathlib, re, socket, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = pathlib.Path(__file__).resolve().parent; sys.path[:0] = [str(HERE), str(HERE.parent / "decoders"), str(HERE.parent / "positioning")]
-import demo_constellation, federation, receiver, settings, sgp4_passes as P, spacecraft      # noqa: E402
-TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
-STATIC = {"/": "index.html", **{"/" + n: n for n in ("app.js", "sky3d.js", "three.min.js", "styles.css")}}
-CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+import demo_constellation, federation, frame_render, receiver, settings, sgp4_passes as P, spacecraft      # noqa: E402
+TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json"}
+STATIC = {"/": "index.html", "/kiosk": "kiosk.html", **{"/" + n: n for n in ("app.js", "sky3d.js", "three.min.js", "styles.css", "kiosk.js", "icon.svg", "manifest.webmanifest")}}
+CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data: blob:; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 DEMO_SITE = (51.51, -0.13)                                               # London, as in positioning/demo.py
 DEMO_STATIONS = (("London", 51.51, -0.13, 11), ("Tokyo", 35.68, 139.69, 14), ("Sao Paulo", -23.55, -46.63, 8), ("Cairo", 30.04, 31.24, 9), ("Sydney", -33.87, 151.21, 12), ("Berlin", 52.52, 13.4, 7), ("Mumbai", 19.08, 72.88, 10))
 when = lambda s: datetime.datetime.fromisoformat(s).timestamp()
@@ -131,10 +132,10 @@ class Handler(BaseHTTPRequestHandler):
     server_version, sys_version, timeout = "observatory", "", 30
     def log_message(s, *a): pass
 
-    def answer(s, code, b, kind="application/json"):
+    def answer(s, code, b, kind="application/json", **more):
         if not isinstance(b, bytes): b = json.dumps(b, separators=(",", ":")).encode()
         s.send_response(code)
-        for k, v in (("Content-Type", kind), ("Content-Length", str(len(b))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", CSP)): s.send_header(k, v)
+        for k, v in (("Content-Type", kind), ("Content-Length", str(len(b))), ("Cache-Control", "no-store"), ("X-Content-Type-Options", "nosniff"), ("Referrer-Policy", "no-referrer"), ("Content-Security-Policy", CSP), *more.items()): s.send_header(k, v)
         s.end_headers(); s.wfile.write(b)
 
     def mine(s):
@@ -155,7 +156,19 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/sky": return s.answer(200, A["sky"].now or dict(epoch=time.time(), up=[], groups=[], craft={}))
         if u.path == "/api/history": return s.answer(200, A["store"].history(urllib.parse.parse_qs(u.query).get("band", [""])[0]))
         if u.path == "/api/stations": return s.answer(200, A["network"].list if A["network"] else A["demo_stations"])
+        if u.path == "/api/kiosk/config": return s.answer(200, A["kiosk"].now)
+        if u.path in ("/api/frame.png", "/api/frame.bmp"): return s.frame(u)
+        if u.path == "/icon.png": return s.answer(200, A["icon"](), "image/png")
         s.answer(404, dict(error="not found"))
+
+    def frame(s, u):
+        """one picture. Refresh-Seconds tells a display when to come back, so that this, too, is set from the page"""
+        A = s.server.app; c = A["kiosk"].now; kind = u.path[-3:]
+        try: o = frame_render.options(u.query, c)
+        except ValueError as e: return s.answer(400, dict(error=str(e)[:200]))
+        try: b = A["frames"].get(kind, o, lambda: frame_render.scene(A["store"].state(), A["sky"].now, time.time(), A["demo"], A["orders"].paused))
+        except frame_render.Busy: return s.answer(503, dict(error="busy, ask again"), **{"Retry-After": "10"})
+        s.answer(200, b, "image/" + kind, **{"Refresh-Seconds": str(c["refresh_s"])})
 
     def do_POST(s):
         o = s.server.app["orders"]; origin = s.headers.get("Origin")
@@ -164,8 +177,10 @@ class Handler(BaseHTTPRequestHandler):
             n = int(s.headers.get("Content-Length", "0")); q = json.loads(s.rfile.read(n)) if 0 < n <= 1000 else None
             if s.path == "/api/rx/focus" and isinstance(q, dict) and set(q) == {"band"}: o.focus(q["band"])
             elif s.path == "/api/rx/pause" and isinstance(q, dict) and set(q) == {"paused"} and isinstance(q["paused"], bool): o.paused = q["paused"]
-            else: return s.answer(404, dict(error="there are two orders: /api/rx/focus {band} and /api/rx/pause {paused}"))
-        except (ValueError, TypeError) as e: return s.answer(400, dict(error=str(e)[:200]))
+            elif s.path == "/api/kiosk/config": return s.answer(200, s.server.app["kiosk"].set(q))
+            else: return s.answer(404, dict(error="there are two orders, /api/rx/focus {band} and /api/rx/pause {paused}, and the look of the frames, /api/kiosk/config"))
+        except (ValueError, TypeError, RecursionError) as e: return s.answer(400, dict(error=str(e)[:200]))
+        except OSError: return s.answer(500, dict(error="the settings could not be saved"))
         s.answer(200, dict(ok=True))
 
 
@@ -184,7 +199,7 @@ def start(cfg, demo=False, period=federation.PERIOD):
     if reporter: store.listeners.append(reporter.add)
     view = cfg["NETWORK_VIEW_URL"] or cfg["AGGREGATOR_URL"]; network = Network(view, stop) if view else None; sky = Sky(cfg, store, demo, stop); H = ThreadingHTTPServer((cfg["HTTP_HOST"], cfg["HTTP_PORT"]), Handler); H.daemon_threads = True
     me = socket.gethostname().lower().split(".")[0]; names = {"localhost", cfg["HTTP_HOST"].lower()} | (set() if local(cfg["HTTP_HOST"]) else {me, me + ".local"})      # on the network this computer also answers to its own name
-    grid = federation.schema.to_grid; H.app = dict(cfg=cfg, names=names, demo=demo, store=store, orders=orders, reporter=reporter, network=network, sky=sky, demo_stations=[dict(id="%012x" % i, name=n, lat=grid(a, o, "grid")[0], lon=grid(a, o, "grid")[1], last_seen=time.time() - 37 * i, hardware=["esp32-c6", "demo"], cells=k, sib1=k // 2, best_sigma=20 + 3 * k) for i, (n, a, o, k) in enumerate(DEMO_STATIONS)] if demo else [])
+    kiosk = frame_render.Config(None if demo else pathlib.Path(cfg["DATA_DIR"]) / "kiosk.json"); grid = federation.schema.to_grid; H.app = dict(kiosk=kiosk, frames=frame_render.Frames(), icon=functools.cache(lambda: frame_render.icon(512)), cfg=cfg, names=names, demo=demo, store=store, orders=orders, reporter=reporter, network=network, sky=sky, demo_stations=[dict(id="%012x" % i, name=n, lat=grid(a, o, "grid")[0], lon=grid(a, o, "grid")[1], last_seen=time.time() - 37 * i, hardware=["esp32-c6", "demo"], cells=k, sib1=k // 2, best_sigma=20 + 3 * k) for i, (n, a, o, k) in enumerate(DEMO_STATIONS)] if demo else [])
     if demo: replay(store, stop)
     threading.Thread(target=follow, args=(store, cfg, stop), daemon=True).start(); sky.start(); network and network.start(); return H, stop
 

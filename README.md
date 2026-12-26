@@ -42,6 +42,13 @@ python3 observatory/server.py --host 0.0.0.0          # add --port 9000 for anot
 ```
 Then open `http://ADDRESS-OF-THAT-COMPUTER:8080/`, or `http://its-name.local:8080/`. To keep the setting, put `OBSERVATORY_HOST=0.0.0.0` (and `OBSERVATORY_PORT`) into `.env`. **The page has no login and shows where your antenna is**, so do this only in a network you trust, and never forward the port to the internet.
 
+### On your wall: tablet, photo frame, small display
+![The photo frame picture in demo mode](docs/photo-frame.png)
+
+Open `/kiosk` on an old tablet, or point an e-ink frame, Home Assistant or a $14 ESP32 display at `/api/frame.png` or `/api/frame.bmp`. Layout, colours and pace of all of them are set in the panel **Photo frame / kiosk** at the bottom of the main page. It works with `--demo`, too. How, and which cheap displays to hack: [`docs/PHOTO_FRAME.md`](docs/PHOTO_FRAME.md).
+
+The main page itself fits phones, foldables and tablets; *Add to Home Screen* makes it look like an app.
+
 ### Multi-station network (optional)
 The panel **Stations of the network** at the lower right says `none` until you name a collector: a small server, also in this repository, that puts many stations on one map. There is no public one; anybody can run one. In `.env`:
 ```bash
@@ -89,7 +96,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 |---|---|---|
 | [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit; for ESP32-C6 and ESP32-S3 | builds, or [ready to flash](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.2.0); built and flashed on a real board on 26 December 2026 |
 | [`decoders/`](decoders/README.md) | LTE, 5G NR (with TS 38.211 5.4 phase-restart fix), BLE, satellite radio in C11 and Python; 40 ms lock on SIB1; an integer-only receiver that fits on the chip | used on real signals; the on-chip one only offline |
-| [`observatory/`](observatory/) | live receiver, page with 3D sky, demo | works |
+| [`observatory/`](observatory/) | live receiver, page with 3D sky, [photo frame and kiosk](docs/PHOTO_FRAME.md), demo | works |
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |
 | [`collector/`](collector/README.md) | optional: many stations on one map. **Off by default** | works, tested locally |
 | [`sdio-sdr/`](sdio-sdr/README.md) | 2 MS/s without gaps into a Raspberry Pi 5, with Linux driver | **experimental:** simulated, never run on wires |
@@ -117,7 +124,7 @@ Copyright (C) 2026 Keven Crick. **GPL-3.0**, except the Linux module (GPL-2.0) a
 - **Florian Euchner / ESPARGOS**, [ESP-SDR](https://github.com/ESPARGOS/esp-sdr): the raw I/Q path, the receive-only firmware, the tuning below 2.21 GHz. See also F. Euchner et al., [ESPARGOS](https://arxiv.org/abs/2502.09405).
 - Reception on a harmonic of the mixer is a known effect: J. A. Weldon et al., [doi:10.1109/4.972151](https://doi.org/10.1109/4.972151); Z. An, Q. Lin, L. Yang, [doi:10.1145/3241539.3241569](https://doi.org/10.1145/3241539.3241569).
 - Positioning with Starlink signals: J. Khalife, M. Neinavaie, Z. Kassas, [doi:10.1109/TAES.2021.3113880](https://doi.org/10.1109/TAES.2021.3113880).
-- three.js, NVIDIA Sionna (tables), Natural Earth, Yale Bright Star Catalogue, CelesTrak.
+- three.js, the typeface Inter, NVIDIA Sionna (tables), Natural Earth, Yale Bright Star Catalogue, CelesTrak.
 
 Thanks to [LC-Linkous](https://github.com/LC-Linkous) for the firmware guide, the board and antenna checks and the issue forms, and to [thebaldgeek](https://github.com/thebaldgeek) for the first field report.
 

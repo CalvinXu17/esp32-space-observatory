@@ -2,7 +2,7 @@
 """test_network.py: the optional network. Off by default means off: with AGGREGATOR_URL empty no connection is made and no key is created. Then a round trip through a real
 collector on a free local port, the rounding of places, and everything the collector must refuse. Exit code 0 only if all holds. Pure standard library.
 Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
-import copy, http.client, importlib.util, json, pathlib, random, socket, sys, tempfile, threading, time
+import copy, http.client, importlib.util, json, os, pathlib, random, re, socket, subprocess, sys, tempfile, threading, time
 R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / "observatory"))
 import federation, server as page, settings
 schema = federation.schema
@@ -30,6 +30,14 @@ with tempfile.TemporaryDirectory() as d:
     check("a foreign host name is refused", ask(port, "GET", "/api/state", Host="evil.example")[0] == 421); J = {"Content-Type": "application/json"}
     check("order: listen to a band", ask(port, "POST", "/api/rx/focus", '{"band":"2320-2345"}', **J)[0] == 200 and ask(port, "GET", "/api/state")[1]["focus"] == "2320-2345"); check("orders outside the list are refused", [ask(port, "POST", p, b, **J)[0] for p, b in (("/api/rx/focus", '{"band":"915"}'), ("/api/tx/send", "{}"), ("/api/rx/pause", '{"paused":1}'))] == [400, 404, 404])
     check("orders from another web page are refused", ask(port, "POST", "/api/rx/focus", '{"band":"auto"}', Origin="http://evil.example", **J)[0] == 403 and ask(port, "POST", "/api/rx/focus", '{"band":"auto"}')[0] == 403); stop.set(); H.shutdown()
+    # 2b. on the local network: the options, who may ask, and a foreign package called schema (ESP-IDF has one) that must not get in the way
+    v = lambda **e: (lambda c: (c["HTTP_HOST"], c["HTTP_PORT"]))(settings.load(e, root=pathlib.Path(d))); check("address: this computer only by default, OBSERVATORY_HOST and OBSERVATORY_PORT change it", v() == ("127.0.0.1", 8080) and v(OBSERVATORY_HOST="0.0.0.0", OBSERVATORY_PORT="9000") == ("0.0.0.0", 9000))
+    (pathlib.Path(d) / ".env").write_text("OBSERVATORY_HOST=0.0.0.0\n"); check("the same from .env", v() == ("0.0.0.0", 8080)); (pathlib.Path(d) / ".env").unlink(); (pathlib.Path(d) / "other").mkdir(); (pathlib.Path(d) / "other/schema.py").write_text("")
+    q = subprocess.Popen([sys.executable, str(R / "observatory/server.py"), "--demo", "--host", "0.0.0.0", "--port", "0"], stdout=subprocess.PIPE, text=True, env={**os.environ, "OBSERVATORY_HOST": "127.0.0.1", "PYTHONPATH": d + "/other"}); l = q.stdout.readline(); m = re.search(r"http://0\.0\.0\.0:(\d+)/", l); check("--host 0.0.0.0 wins over the environment and says that the page is open", bool(m) and "open to your network" in q.stdout.readline())
+    if m:
+        port = int(m[1]); me = socket.gethostname().split(".")[0]; at = lambda h: ask(port, "GET", "/api/state", Host=h)[0]; check("on the network: reached by address and by its own name, not by a foreign one", [at(h) for h in ("192.0.2.7:%d" % port, me, me + ".local:%d" % port, "evil.example", me + ".evil.example")] == [200, 200, 200, 421, 421])
+        o = lambda origin: ask(port, "POST", "/api/rx/focus", '{"band":"auto"}', Host="192.0.2.7:%d" % port, Origin=origin, **J)[0]; check("on the network: orders only from this page", [o("http://192.0.2.7:%d" % port), o("http://evil.example"), o("http://192.0.2.8:%d" % port)] == [200, 403, 403])
+    q.terminate(); q.wait()
     # 3. places
     g = random.Random(1); far = 0
     for _ in range(20000): a, o = g.uniform(-90, 90), g.uniform(-180, 180); x, y = schema.to_grid(a, o, "grid"); far = max(far, abs(x - a), abs(y - o)); assert schema.to_grid(x, y, "grid") == [x, y]

@@ -4,8 +4,8 @@ What is sent is built field by field from counters and checked against collector
 Never sent: coordinates, Doppler, delays, area codes, cell numbers, exact times, raw messages, network names, addresses. Your internet address is visible to the collector, as for any web request.
 Pure standard library. Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
 import datetime, json, os, pathlib, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request
-sys.path.append(str(pathlib.Path(__file__).resolve().parent.parent / "collector"))      # at the end: that folder has a server.py, too
-import schema                                                            # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+from collector import schema                                             # noqa: E402  by its full name: ESP-IDF brings a package called schema, too
 PERIOD = 600
 
 

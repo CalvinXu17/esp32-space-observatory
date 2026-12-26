@@ -12,17 +12,19 @@ DEFAULTS = dict(
     SHARE_LOCATION_PRECISION="grid",         # grid: centre of a 0.5 degree cell, coarse: 5 degrees, none: no location at all
     STATION_NAME="", NETWORK_VIEW_URL="")    # NETWORK_VIEW_URL: show the stations of a collector without reporting to it
 
+NAMES = dict(OBSERVATORY_HOST="HTTP_HOST", OBSERVATORY_PORT="HTTP_PORT")      # the same settings under names that cannot be mistaken for those of another web server
+
 
 def load(environ=os.environ, root=ROOT):
     s = dict(DEFAULTS); f = root / "config.json"; given = {}
-    if f.exists(): given.update({k: v for k, v in json.loads(f.read_text()).items() if not k.startswith("_")})
+    if f.exists(): given.update({NAMES.get(k, k): v for k, v in json.loads(f.read_text()).items() if not k.startswith("_")})
     if (root / ".env").exists():
         for line in (root / ".env").read_text().splitlines():
             line = line.strip()
-            if line and line[0] != "#" and "=" in line: k, v = line.split("=", 1); given[k.strip()] = v.split(" #")[0].strip().strip("\"'")
+            if line and line[0] != "#" and "=" in line: k, v = line.split("=", 1); given[NAMES.get(k.strip(), k.strip())] = v.split(" #")[0].strip().strip("\"'")
     unknown = set(given) - set(DEFAULTS)
     if unknown: raise SystemExit("unknown setting: " + ", ".join(sorted(unknown)))
-    given.update({k: environ[k] for k in DEFAULTS if k in environ})
+    given.update({k: environ[k] for k in DEFAULTS if k in environ}); given.update({k: environ[n] for n, k in NAMES.items() if n in environ})
     for k, v in given.items():
         d = DEFAULTS[k]
         try: s[k] = type(d)(v) if not isinstance(d, str) else str(v)

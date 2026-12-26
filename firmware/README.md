@@ -14,13 +14,42 @@
 | `PL`: on-chip phase logger for up to 16 tones | | yes |
 | `ANT 0/1/2`: board antenna, external antenna, **switch released** as a negative control (XIAO ESP32-C6) | | yes |
 
-## Build and flash
+## Option A: ready-made file, 2 minutes, no ESP-IDF
+For the **Seeed XIAO ESP32-C6**. Download **[`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin)**. It is one file with everything in it, and it goes to address **`0x0`**. Flashing replaces what was on the board.
+
+**In the browser**, with Chrome or Edge on a computer:
+1. Close everything else that uses the board: `server.py`, serial monitors, other browser pages.
+2. Open https://espressif.github.io/esptool-js/, press **Connect** and choose the board (`USB JTAG/serial debug unit`).
+3. **Change Flash Address from `0x1000`, which the page fills in, to `0x0`.** Choose the file. Press **Program**.
+4. When it is done, press **Disconnect**, unplug the board and plug it in again.
+
+**Or on the command line:**
+```bash
+python3 -m pip install esptool          # in a virtual environment, for example the .venv of the main README
+esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin
+```
+(esptool 4 and older spell it `write_flash`.) If the board does not answer, hold BOOT, tap RESET, release BOOT, and try again.
+
+Then run the two checks of [step 5](#5-check-the-board-optional), or go straight to [With a board](../README.md#with-a-board).
+
+**Did you flash before and get `no answer on /dev/ttyACM0`?** A build makes three files, and each has its own address. `esp_sdr.bin` at `0x0` or `0x1000`, or without the other two, usually leaves a board that does not start, although the flash tool reports no error. The merged file has only one address, `0x0`. For completeness, the parts, which are on the [release page](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.2.0) as well:
+
+| File | Address |
+|---|---|
+| **`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`** | **`0x0`**, nothing else needed |
+| `bootloader.bin` | `0x0` |
+| `partition-table.bin` | `0x8000` |
+| `esp_sdr.bin` | `0x10000` |
+
+**Check the download:** `sha256sum --ignore-missing -c FIRMWARE-SHA256SUMS.txt`, with that file from the release page. **What is in it:** ESP-SDR `3ab3b65b` by Florian Euchner / ESPARGOS with the patch in this folder, GPL-3.0, built with option B and passed by `scripts/firmware_tx_audit.py`. The source is this repository at the tag of the release.
+
+## Option B: build from source
 **You need**
 - a Seeed XIAO ESP32-C6, and a 2.4 GHz antenna on its small round U.FL connector (you can change antennas later, this is just for getting started)
 - a USB cable that carries data (some cables only charge)
 - a computer with Linux or macOS, and several GB of free disk space for ESP-IDF, Espressif's toolkit for building ESP32 firmware
 
-Read this full section before starting. Steps 2 to 5 share one terminal window, and step 6 needs a new one. The first time takes a while, mostly for downloads; after that, a rebuild only needs steps 2 to 5.
+Read this full section before starting. Steps 2 to 5 share one terminal window. The first time takes a while, mostly for downloads; after that, a rebuild only needs steps 2 to 5.
 
 
 ### 1. Install ESP-IDF, once
@@ -77,7 +106,7 @@ Plug in the board and find its port:
 ls /dev/ttyACM*            # Linux, usually /dev/ttyACM0
 ls /dev/cu.usbmodem*       # macOS
 ```
-Only one program can use the port. Stop `observatory/server.py` with Ctrl+C if it is running (its Pause button does not release the port), and disconnect any browser page that uses the board.
+Only one program can use the port. If `observatory/server.py` is running, stop it with Ctrl+C, or press Pause on its page and wait until it says `serial port released`. Disconnect any browser page that uses the board.
 
 Then, still in the top folder of esp32-space-observatory, with your port in place of `/dev/ttyACM0`:
 ```bash
@@ -86,7 +115,7 @@ idf.py -C build/esp-sdr -B build/esp-sdr/build-c6 -p /dev/ttyACM0 erase-flash fl
 **This erases everything that was on the board.** It should finish without an error, and the board restarts by itself. You normally do not need the BOOT button.
 
 ### 5. Check the board, optional
-Two small scripts ask the new firmware whether all is well. They change nothing except the antenna switch, which they put back. Unplug the board, plug it in again, and use the same terminal window.
+Two small scripts ask the new firmware whether all is well. They change nothing except the antenna switch, which they put back. Unplug the board, plug it in again, and use the same terminal window. After option A, any terminal with `pyserial` will do: `python3 -m pip install pyserial`.
 
 **Does the firmware answer correctly?**
 ```bash
@@ -134,23 +163,25 @@ Antenna switch: board antenna (ANT 0), as after power-up.
 Your numbers depend on what is on the air near you. One clear band is enough for a PASS. The summary also names frequencies, which can hint at the networks near you, so look it over before you post it.
 
 ### 6. Start the observatory
-Open a **new terminal window** and do not load ESP-IDF in it: it brings a Python package that gets in the way of the observatory. Then follow [With a board](../README.md#with-a-board) in the main README, from the table of tools on.
+Follow [With a board](../README.md#with-a-board) in the main README, from the table of tools on.
 
 ### If something goes wrong
 | You see | Try |
 |---|---|
-| `activate ESP-IDF first`, or `idf.py: command not found` | step 2 again, in this window |
+| `activate ESP-IDF first`, or `idf.py: command not found` | step 2 again, in this window, or use [option A](#option-a-ready-made-file-2-minutes-no-esp-idf) |
 | `firmware/build.sh: No such file or directory` | you are in another folder: `cd` to the top folder of esp32-space-observatory |
 | `Project directory ... build/esp-sdr does not exist` | step 3 has not run, stopped early, or ran in another folder |
 | No port in the list | another USB cable (it must carry data), then another USB socket |
 | Permission denied on the port | Linux: `sudo usermod -aG dialout $USER`, then log out and in again |
 | The port is busy | something else uses it: `server.py`, a browser page, a serial monitor |
+| `no answer on /dev/ttyACM0` from `server.py`, although flashing went well | the file went to the wrong address, or only one of three was flashed: use the merged file at `0x0`, [option A](#option-a-ready-made-file-2-minutes-no-esp-idf). Then unplug the board and plug it in again |
 | The board does not answer while flashing | hold BOOT, tap RESET, release BOOT, then flash again |
-| `module 'schema' has no attribute 'to_grid'` | `server.py` was started in the ESP-IDF window: use a new one, step 6 |
+| `module 'schema' has no attribute 'to_grid'` | fixed in v1.2.0: update this repository |
 
 ### Tested
 - The build of the release: `esp_sdr.bin` 258,560 bytes, 0 errors, 0 warnings; audited, not flashed at that time. The same code with one command more (see below) ran for days.
 - 26 December 2026: this patch, built on Linux as above, audited, and flashed twice on one XIAO ESP32-C6 without the BOOT button. All replies were right after the flash and after a cold start, with 54 and 55 calibration tones at boot and 0 blocked after it.
+- The ready-made file of v1.2.0 (option A): built the same way at the pinned ESP-IDF commit, `esp_sdr.bin` again 258,560 bytes, transmit audit passed, and byte for byte the three files at their addresses. This very file has not been on a board yet, so reports are welcome.
 - The antenna on the U.FL connector, on that board: at the frequency where it stood out most, the level was 13 dB (2.4 GHz), 25 dB (1.9 GHz) and 27 dB (2.1 GHz) higher than with the switch released.
 - `observatory/server.py` on that board, first 8 minutes: Bluetooth LE packets, the MIB of an LTE tower, and Direct to Cell signals in 6 of 10 looks, one of them with SIB1.
 

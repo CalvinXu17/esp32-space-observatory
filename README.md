@@ -26,10 +26,29 @@ You need a **Seeed XIAO ESP32-C6** (the antenna switch commands are made for it)
 | Python | `python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt` | the same |
 | Port | `/dev/ttyACM0`; once: `sudo usermod -aG dialout $USER`, log in again | `/dev/cu.usbmodem...` |
 
-1. **Flash** the firmware: [`firmware/README.md`](firmware/README.md), about 15 minutes with ESP-IDF.
+1. **Flash** the firmware. Two ways, both in [`firmware/README.md`](firmware/README.md):
+   - **Ready-made file, about 2 minutes, no ESP-IDF:** download [`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin) and write it to address **`0x0`**, in Chrome with [esptool-js](https://espressif.github.io/esptool-js/) or with `esptool --chip esp32c6 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`.
+   - **Build it yourself** with ESP-IDF.
 2. **Settings:** `cp .env.example .env`, then set `LAT`, `LON` and `SERIAL_PORT`. They stay on your computer.
-3. **Start:** `python3 observatory/server.py`
+3. **Start:** `python3 observatory/server.py`, then open http://127.0.0.1:8080/
 
+### Headless: open the page from another computer
+By default only the computer that runs it can open the page. On a Raspberry Pi or a Linux box without a screen:
+```bash
+python3 observatory/server.py --host 0.0.0.0          # add --port 9000 for another port; works with --demo, too
+```
+Then open `http://ADDRESS-OF-THAT-COMPUTER:8080/`, or `http://its-name.local:8080/`. To keep the setting, put `OBSERVATORY_HOST=0.0.0.0` (and `OBSERVATORY_PORT`) into `.env`. **The page has no login and shows where your antenna is**, so do this only in a network you trust, and never forward the port to the internet.
+
+### Multi-station network (optional)
+The panel **Stations of the network** at the lower right says `none` until you name a collector: a small server, also in this repository, that puts many stations on one map. There is no public one; anybody can run one. In `.env`:
+```bash
+AGGREGATOR_URL=https://collector.example.org      # report to this collector, and show its stations
+AGGREGATOR_TOKEN=the token its operator gave you
+NETWORK_VIEW_URL=https://collector.example.org    # or only this line: show its stations without reporting anything
+```
+A report holds counts and a grid cell of 0.5 degrees, never your coordinates. How to run a collector, and exactly what is sent: [`collector/README.md`](collector/README.md).
+
+### Good to know
 The first start measures the error of the board's crystal on an LTE tower, which takes a few minutes. If there is no LTE tower in reach, set `CLOCK_PPM`. The first satellite usually needs a few rounds of 40 s.
 
 Tested on Linux, x86-64 and ARM. The macOS commands follow from the code but have not been run. The live software was tested end to end against a synthetic board; the programs it was made from ran for days on a real one.
@@ -65,7 +84,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 ## What is in the box
 | Folder | | State |
 |---|---|---|
-| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit | builds; the image of this release was flashed  (12/26/2026)|
+| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit | builds, or [ready to flash](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.2.0); built and flashed on a real board on 26 December 2026 |
 | [`decoders/`](decoders/README.md) | LTE, 5G NR (with TS 38.211 5.4 phase-restart fix), BLE, satellite radio in C11 and Python; 40 ms lock on SIB1; an integer-only receiver that fits on the chip | used on real signals; the on-chip one only offline |
 | [`observatory/`](observatory/) | live receiver, page with 3D sky, demo | works |
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |
@@ -80,7 +99,7 @@ Adding a flat sheet of stainless-steel 12-mesh (`280 x 400 mm`, printable 2-plat
 - **Starlink Direct to Cell (`1992.5 MHz`):** `+12%` detections/dwell (`2.75 ± 0.07 → 3.07 ± 0.06`), `+9%` `SIB1`/dwell (`2.18 ± 0.06 → 2.38 ± 0.05`), and `+14%` blind `SIB1`/dwell (`1.61 ± 0.06 → 1.84 ± 0.05`); hours of the day differed between windows, so not all of this can be credited to the reflector. Full table and safety notes: [`docs/window-reflector.md`](docs/window-reflector.md).
 
 ## Your location is in your data
-A receiver log says where it was recorded: area codes and cell numbers directly, Doppler and time through the program in `positioning/`. So all recordings here are synthetic, the page listens only on your own computer, and nothing is sent anywhere unless you name a collector. Even then only counts and a grid cell of 0.5 degrees leave. Do not publish your `data/` folder.
+A receiver log says where it was recorded: area codes and cell numbers directly, Doppler and time through the program in `positioning/`. So all recordings here are synthetic, the page listens only on your own computer unless you open it with `--host`, and nothing is sent anywhere unless you name a collector. Even then only counts and a grid cell of 0.5 degrees leave. Do not publish your `data/` folder.
 
 Two things use the network in live mode: orbital elements from CelesTrak, and the collector if you set one.
 
@@ -96,5 +115,7 @@ Copyright (C) 2026 Keven Crick. **GPL-3.0**, except the Linux module (GPL-2.0) a
 - Reception on a harmonic of the mixer is a known effect: J. A. Weldon et al., [doi:10.1109/4.972151](https://doi.org/10.1109/4.972151); Z. An, Q. Lin, L. Yang, [doi:10.1145/3241539.3241569](https://doi.org/10.1145/3241539.3241569).
 - Positioning with Starlink signals: J. Khalife, M. Neinavaie, Z. Kassas, [doi:10.1109/TAES.2021.3113880](https://doi.org/10.1109/TAES.2021.3113880).
 - three.js, NVIDIA Sionna (tables), Natural Earth, Yale Bright Star Catalogue, CelesTrak.
+
+Thanks to [LC-Linkous](https://github.com/LC-Linkous) for the firmware guide, the board and antenna checks and the issue forms, and to [thebaldgeek](https://github.com/thebaldgeek) for the first field report.
 
 Contributions are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""server.py [--demo] [--port N]: the observatory in one command. Receives with an ESP32-C6 and shows it on http://127.0.0.1:8080/
+"""server.py [--demo] [--host ADDRESS] [--port N]: the observatory in one command. Receives with an ESP32-C6 and shows it on http://127.0.0.1:8080/
 
 --demo needs no hardware, no compiler, no NumPy and no network: it replays the records that the live receiver made from synthetic signals (samples/demo_feed.jsonl) under an invented sky.
 The page can ask for a band and pause. There is no request that transmits, because there is nothing behind this server that could.
 Everything stays on this computer. Two things use the network: orbital elements from CelesTrak in live mode, and a collector if you name one (AGGREGATOR_URL, NETWORK_VIEW_URL; empty by default).
-Do not put this page on the internet: it shows where your antenna is. Pure standard library, live mode also pyserial.
+The page has no login and shows where your antenna is. --host 0.0.0.0 shows it to your whole local network; never put it on the internet. Pure standard library, live mode also pyserial.
 Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
-import argparse, collections, datetime, ipaddress, json, os, pathlib, re, sys, threading, time, urllib.parse
+import argparse, collections, datetime, ipaddress, json, os, pathlib, re, socket, sys, threading, time, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = pathlib.Path(__file__).resolve().parent; sys.path[:0] = [str(HERE), str(HERE.parent / "decoders"), str(HERE.parent / "positioning")]
 import demo_constellation, federation, receiver, settings, sgp4_passes as P, spacecraft      # noqa: E402
@@ -141,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
         """only names of this computer: another web page must not reach this server under a name of its own"""
         try: h = urllib.parse.urlsplit("//" + s.headers.get("Host", "")).hostname or ""
         except ValueError: return False
-        if h in ("localhost", s.server.app["cfg"]["HTTP_HOST"]): return True
+        if h in s.server.app["names"]: return True
         try: ipaddress.ip_address(h); return True
         except ValueError: return False
 
@@ -169,6 +169,12 @@ class Handler(BaseHTTPRequestHandler):
         s.answer(200, dict(ok=True))
 
 
+def local(host):
+    """only this computer can reach a page on this address"""
+    try: return ipaddress.ip_address(host).is_loopback
+    except ValueError: return host == "localhost"
+
+
 def start(cfg, demo=False, period=federation.PERIOD):
     """-> HTTP server, not yet serving, and the event that stops everything"""
     stop = threading.Event()
@@ -177,15 +183,17 @@ def start(cfg, demo=False, period=federation.PERIOD):
     store = Store(None if demo else pathlib.Path(cfg["DATA_DIR"]) / "live.jsonl"); orders = receiver.Orders(); reporter = federation.Reporter(cfg, stop, demo, period) if cfg["AGGREGATOR_URL"] else None
     if reporter: store.listeners.append(reporter.add)
     view = cfg["NETWORK_VIEW_URL"] or cfg["AGGREGATOR_URL"]; network = Network(view, stop) if view else None; sky = Sky(cfg, store, demo, stop); H = ThreadingHTTPServer((cfg["HTTP_HOST"], cfg["HTTP_PORT"]), Handler); H.daemon_threads = True
-    grid = federation.schema.to_grid; H.app = dict(cfg=cfg, demo=demo, store=store, orders=orders, reporter=reporter, network=network, sky=sky, demo_stations=[dict(id="%012x" % i, name=n, lat=grid(a, o, "grid")[0], lon=grid(a, o, "grid")[1], last_seen=time.time() - 37 * i, hardware=["esp32-c6", "demo"], cells=k, sib1=k // 2, best_sigma=20 + 3 * k) for i, (n, a, o, k) in enumerate(DEMO_STATIONS)] if demo else [])
+    me = socket.gethostname().lower().split(".")[0]; names = {"localhost", cfg["HTTP_HOST"].lower()} | (set() if local(cfg["HTTP_HOST"]) else {me, me + ".local"})      # on the network this computer also answers to its own name
+    grid = federation.schema.to_grid; H.app = dict(cfg=cfg, names=names, demo=demo, store=store, orders=orders, reporter=reporter, network=network, sky=sky, demo_stations=[dict(id="%012x" % i, name=n, lat=grid(a, o, "grid")[0], lon=grid(a, o, "grid")[1], last_seen=time.time() - 37 * i, hardware=["esp32-c6", "demo"], cells=k, sib1=k // 2, best_sigma=20 + 3 * k) for i, (n, a, o, k) in enumerate(DEMO_STATIONS)] if demo else [])
     if demo: replay(store, stop)
     threading.Thread(target=follow, args=(store, cfg, stop), daemon=True).start(); sky.start(); network and network.start(); return H, stop
 
 
 def main():
-    a = argparse.ArgumentParser(description="ESP32 space observatory"); a.add_argument("--demo", action="store_true", help="synthetic signals, no hardware"); a.add_argument("--port", type=int); A = a.parse_args(); cfg = settings.load()
-    if A.port is not None: cfg["HTTP_PORT"] = A.port
+    a = argparse.ArgumentParser(description="ESP32 space observatory"); a.add_argument("--demo", action="store_true", help="synthetic signals, no hardware"); a.add_argument("--host", help="address to listen on; default 127.0.0.1, only this computer. 0.0.0.0: every computer in your network"); a.add_argument("--port", type=int, help="default 8080"); A = a.parse_args()
+    cfg = settings.load({**os.environ, **({"OBSERVATORY_HOST": A.host} if A.host else {}), **({"OBSERVATORY_PORT": str(A.port)} if A.port is not None else {})})
     H, stop = start(cfg, A.demo); print("%s on http://%s:%d/" % ("DEMO, all signals synthetic," if A.demo else "observatory", *H.server_address[:2]), flush=True)
+    if not local(cfg["HTTP_HOST"]): print("open to your network: http://%s.local:%d/ or the address of this computer. No login, and the page shows where your antenna is: keep it off the internet" % (socket.gethostname().split(".")[0], H.server_address[1]), flush=True)
     if not A.demo and not (cfg["LAT"] or cfg["LON"]): print("LAT and LON are not set (.env): the sky view is drawn for 0, 0", flush=True)
     print("reporting to a collector: " + (cfg["AGGREGATOR_URL"] + ", place: " + cfg["SHARE_LOCATION_PRECISION"] if cfg["AGGREGATOR_URL"] else "off"), flush=True)
     code = []

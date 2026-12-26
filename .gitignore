@@ -8,6 +8,9 @@ private_words*
 /collector.sqlite3*
 *.sigmf-*
 *.c6s
+# local tools
+.venv
+.vscode
 # builds
 build/
 __pycache__/

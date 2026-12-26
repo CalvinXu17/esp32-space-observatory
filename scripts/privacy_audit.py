@@ -21,9 +21,9 @@ GENERIC = [("hardware address", r"(?<![0-9A-Fa-f:])(?:%s:){5}%s(?![0-9A-Fa-f:])"
            ("e-mail address", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}", "someone" + "@example.org"), ("serial number in a device path", r"usb-Espressif_\w+?_" + HEX + ":", "usb-Espressif" + "_USB_JTAG_serial_debug_unit_02:"),
            ("key or token", r"-----BEGIN [A-Z ]*PRIVATE KEY|\bgh[pousr]_[A-Za-z0-9]{20}|\bgithub_pat_\w|\bsk-[A-Za-z0-9_-]{20}|\bAKIA[0-9A-Z]{16}|\bxox[abp]-|(?i:(?:token|password|secret|api_key)[\"']?[ \t]*[=:][ \t]*[\"']?[A-Za-z0-9+/_-]{20,})", "tok" + "en=" + "a1B2" * 6),
            ("satellite of a real reception", r"STARLINK-\d{4,}", "STARLINK" + "-12345")]
-BINARY = {".bin": "samples", ".stl": "hardware/reflector/stl", ".3mf": "hardware/reflector/3mf", ".png": "docs"}
+BINARY = {".bin": "samples", ".stl": "hardware/reflector/stl", ".3mf": "hardware/reflector/3mf", ".png": ("docs", "hardware/reflector/renders")}
 # licence texts stay as they are; random samples and the corners of a 3D model contain every short pattern by chance
-ALLOW = [(r"LICENSES/", "e-mail address"), (r"samples/\w+\.bin$", "e-mail address"), (r"hardware/reflector/3mf/\w+\.3mf!3D/3dmodel\.model$", "own digits")]
+ALLOW = [(r"LICENSES/", "e-mail address"), (r"samples/\w+\.bin$", "e-mail address"), (r"hardware/reflector/stl/\w+\.stl$", "e-mail address"), (r"hardware/reflector/3mf/\w+\.3mf!3D/3dmodel\.model$", "own digits")]
 NEVER = re.compile(r"(^|/)(\.env|config\.json|private_words[^/]*|station_key|clock\.json|live\.jsonl(\.1)?|__pycache__|[^/]*\.(tle|sqlite3|db|pyc|so|elf|o|ko|pem|key|log))(/|$)")
 NUMBER = re.compile(r"(?<![\w.])([-\u2212]?\d{1,3}\.\d+)(?![\w.]*\d)"); PLACE = re.compile(r"(?i)\blat|\blon|north|coordinate|\bsite\b|\bplace\b|\bhome\b|\d\s*°")
 
@@ -68,7 +68,8 @@ def scan(root, R, boxes):
         except UnicodeDecodeError: text = False
         if text: H.extend(look(name, t, R, () if name.endswith("3dmodel.model") else boxes)); return      # 3D models are full of numbers
         where = BINARY.get(ext)
-        if not where or not name.startswith(where + "/"): H.append((name, 0, "unexpected binary file", ext or "no extension"))
+        where = (where,) if isinstance(where, str) else (where or ())
+        if not where or not any(name.startswith(w + "/") for w in where): H.append((name, 0, "unexpected binary file", ext or "no extension"))
         for rx, code in ((rb"[\x20-\x7e]{5,}", "ascii"), (rb"(?:[\x20-\x7e]\0){5,}", "utf-16-le")): H.extend(look(name, "\n".join(m.decode(code) for m in re.findall(rx, b)), R, ()))
         if ext == ".png" and re.search(rb"tEXt|zTXt|iTXt|eXIf", b): H.append((name, 0, "picture with metadata", "text or Exif chunk"))
     for p in sorted(root.rglob("*")):

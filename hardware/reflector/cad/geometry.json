@@ -1,74 +1,83 @@
 {
- "S1_side_A": {
+ "S1_side_upper": {
   "qty": 2,
   "size_mm": [
    218.0,
    44.5,
    25.4
   ],
-  "solid_cm3": 21.128
+  "solid_cm3": 74.765
  },
- "S2_side_B": {
+ "S2_side_lower": {
   "qty": 2,
   "size_mm": [
-   218.28,
+   244.0,
    44.5,
    25.4
   ],
-  "solid_cm3": 20.239
+  "solid_cm3": 76.639
  },
- "B1_bar_A": {
+ "B1_bar_right": {
   "qty": 2,
   "size_mm": [
-   153.0,
-   15.0,
-   6.2
+   181.7,
+   18.0,
+   5.8
   ],
-  "solid_cm3": 4.326
+  "solid_cm3": 15.256
  },
- "B2_bar_B": {
+ "B2_bar_left": {
   "qty": 2,
   "size_mm": [
-   146.28,
-   15.0,
-   6.2
+   157.7,
+   18.0,
+   5.8
   ],
-  "solid_cm3": 4.029
+  "solid_cm3": 13.801
  },
- "T1_trim_corner_A": {
+ "T1_trim_top_long": {
   "qty": 2,
   "size_mm": [
-   110.78,
-   114.78,
+   228.84,
+   20.84,
    2.8
   ],
-  "solid_cm3": 4.169
+  "solid_cm3": 9.687
  },
- "T2_trim_corner_B": {
+ "T2_trim_top_short": {
   "qty": 2,
   "size_mm": [
-   110.78,
-   114.78,
+   92.84,
+   20.84,
    2.8
   ],
-  "solid_cm3": 4.169
+  "solid_cm3": 3.825
  },
- "T3_trim_long": {
+ "T3_trim_side_long": {
   "qty": 2,
   "size_mm": [
-   15.0,
-   213.0,
+   246.68,
+   18.0,
    2.8
   ],
-  "solid_cm3": 4.299
+  "solid_cm3": 10.305
  },
- "T4_trim_short": {
+ "T4_trim_side_short": {
   "qty": 2,
   "size_mm": [
-   101.0,
-   15.0,
+   164.68,
+   18.0,
    2.8
   ],
-  "solid_cm3": 2.112
+  "solid_cm3": 6.778
+ },
+ "sun_shade": {
+  "qty": 1,
+  "size_mm": [
+   55.0,
+   65.0,
+   16.0
+  ],
+  "solid_cm3": 13.522
  }
 }

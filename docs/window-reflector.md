@@ -2,7 +2,7 @@
 
 A flat sheet of stainless-steel 12-mesh (`280 x 400 mm` open area, `1.8 mm` aperture, `0.3 mm` wire — less than 1/50 wavelength at 2.3 GHz) mounted `45 mm` behind a window-taped 2.4 GHz FPC sticker antenna on the room side. It reflects skyward RF back onto the sticker in phase while shielding the antenna from indoor room noise.
 
-The printable two-plate frame (`0 g` supports, ~150 g PETG, ~5.3 h) and parametric `build123d` source are in [`hardware/reflector/`](../hardware/reflector/README.md). Only the left and right vertical feet (`25.4 mm` wide) tape to the glass; top and bottom remain completely open (`259 x 38 mm` clear tunnel) so the board, coax, and USB cable pass through without pinching.
+The printable two-plate **v2 pipe-socket frame** (`0 g` supports, ~349 g PETG, ~10 h; slip-fit spigots, open M3 through-holes + nut pockets + zip-tie slots + optional sun shade, CAD/slicer-verified and not yet printed) and parametric `build123d` source are in [`hardware/reflector/`](../hardware/reflector/README.md). Only the left and right vertical feet (`25.4 mm` wide) tape to the glass; top and bottom remain completely open (`265 x 38.7 mm` clear tunnel) so the board, coax, and USB cable pass through without pinching. *(The live RF measurements below were taken on the v1 frame, which shares the exact same `280 x 400 mm` opening and `45.0 mm` standoff.)*
 
 ## Why 45 mm
 For an incoming wave at off-normal angle $\theta$, a flat reflector adds in phase when the two-way path equals half a wavelength:

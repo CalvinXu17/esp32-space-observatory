@@ -1,282 +1,438 @@
 {
- "solid S1_side_A": {
+ "stl S1_side_upper": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 74.765,
    "size_mm": [
     218.0,
     44.5,
     25.4
    ],
-   "cm3": 21.13
+   "z_min": 0.0,
+   "widest_bridge_mm": 6.25
   }
  },
- "solid S2_side_B": {
+ "stl S2_side_lower": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 76.639,
    "size_mm": [
-    218.28,
+    244.0,
     44.5,
     25.4
    ],
-   "cm3": 20.24
+   "z_min": 0.0,
+   "widest_bridge_mm": 2.8
   }
  },
- "solid B1_bar_A": {
+ "stl B1_bar_right": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 15.256,
    "size_mm": [
-    153.0,
-    15.0,
-    6.2
+    181.7,
+    18.0,
+    5.8
    ],
-   "cm3": 4.33
+   "z_min": 0.0,
+   "widest_bridge_mm": 1.0
   }
  },
- "solid B2_bar_B": {
+ "stl B2_bar_left": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 13.802,
    "size_mm": [
-    146.28,
-    15.0,
-    6.2
+    157.7,
+    18.0,
+    5.8
    ],
-   "cm3": 4.03
+   "z_min": 0.0,
+   "widest_bridge_mm": 7.45
   }
  },
- "solid T1_trim_corner_A": {
+ "stl T1_trim_top_long": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 9.687,
    "size_mm": [
-    110.78,
-    114.78,
+    228.84,
+    20.84,
     2.8
    ],
-   "cm3": 4.17
+   "z_min": 0.0,
+   "widest_bridge_mm": 0.0
   }
  },
- "solid T2_trim_corner_B": {
+ "stl T2_trim_top_short": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 3.825,
    "size_mm": [
-    110.78,
-    114.78,
+    92.84,
+    20.84,
     2.8
    ],
-   "cm3": 4.17
+   "z_min": 0.0,
+   "widest_bridge_mm": 0.0
   }
  },
- "solid T3_trim_long": {
+ "stl T3_trim_side_long": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 10.305,
    "size_mm": [
-    15.0,
-    213.0,
+    246.68,
+    18.0,
     2.8
    ],
-   "cm3": 4.3
+   "z_min": 0.0,
+   "widest_bridge_mm": 0.0
   }
  },
- "solid T4_trim_short": {
+ "stl T4_trim_side_short": {
   "ok": true,
   "value": {
-   "valid": true,
-   "naked_edges": 0,
+   "open_edges": 0,
    "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 6.778,
    "size_mm": [
-    101.0,
-    15.0,
+    164.68,
+    18.0,
     2.8
    ],
-   "cm3": 2.11
+   "z_min": 0.0,
+   "widest_bridge_mm": 0.0
   }
  },
- "plate Plate_1_Frame_Segments": {
+ "stl sun_shade": {
+  "ok": true,
+  "value": {
+   "open_edges": 0,
+   "non_manifold_edges": 0,
+   "bodies": 1,
+   "consistent": true,
+   "cm3": 13.522,
+   "size_mm": [
+    55.0,
+    65.0,
+    16.0
+   ],
+   "z_min": 0.0,
+   "widest_bridge_mm": 2.4
+  }
+ },
+ "no other files in stl/": {
+  "ok": true,
+  "value": 9
+ },
+ "plate Plate_1_Frame": {
   "ok": true,
   "value": {
    "parts": 6,
-   "smallest_gap_mm": 6.0,
+   "smallest_gap_mm": 6.2,
    "bed_extent_mm": [
-    9.0,
-    19.0,
-    247.0,
-    237.3
+    6.0,
+    5.0,
+    250.0,
+    250.0
    ],
+   "front_left_keep_clear_mm": 3.45,
    "z_min": 0.0,
-   "tallest_mm": 25.4
+   "tallest_mm": 25.4,
+   "same_shapes_as_stl": true
   }
  },
- "plate Plate_2_Bars_and_Edge_Guard": {
+ "plate Plate_2_Edge_Guard_Bars_Shade": {
   "ok": true,
   "value": {
-   "parts": 10,
-   "smallest_gap_mm": 6.0,
+   "parts": 11,
+   "smallest_gap_mm": 6.2,
    "bed_extent_mm": [
-    13.2,
-    9.2,
-    250.6,
-    233.0
+    4.7,
+    4.0,
+    251.3,
+    236.9
    ],
+   "front_left_keep_clear_mm": 12.0,
    "z_min": 0.0,
-   "tallest_mm": 6.2
+   "tallest_mm": 16.0,
+   "same_shapes_as_stl": true
   }
  },
- "16 separately named parts on the plates": {
-  "ok": true,
-  "value": [
-   "B1_bar_A_1",
-   "B1_bar_A_2",
-   "S1_side_A_1",
-   "S2_side_B_1",
-   "S1_side_A_2",
-   "S2_side_B_2",
-   "T1_trim_corner_A_1",
-   "T2_trim_corner_B_1",
-   "T1_trim_corner_A_2",
-   "T2_trim_corner_B_2",
-   "B2_bar_B_1",
-   "B2_bar_B_2",
-   "T3_trim_long_1",
-   "T3_trim_long_2",
-   "T4_trim_short_1",
-   "T4_trim_short_2"
-  ]
- },
- "frame outside size and stand-off 44.5 mm": {
+ "the plates hold one full set, on two plates": {
   "ok": true,
   "value": {
-   "width": 310.0,
-   "height": 430.0,
+   "B1_bar_right": 2,
+   "S2_side_lower": 2,
+   "S1_side_upper": 2,
+   "T2_trim_top_short": 2,
+   "T4_trim_side_short": 2,
+   "T3_trim_side_long": 2,
+   "T1_trim_top_long": 2,
+   "B2_bar_left": 2,
+   "sun_shade": 1
+  }
+ },
+ "outside 316 x 436 mm, foot at 0": {
+  "ok": true,
+  "value": {
+   "width": 316.0,
+   "height": 436.0,
    "foot_z": 0.0,
-   "mesh_ledge_z": 44.5
+   "room_side_z": 47.3
   }
  },
- "sticker to mesh ledge 45.0 mm": {
-  "ok": true,
-  "value": "44.5 printed + 1.0 tape - 0.5 sticker"
- },
- "only the side feet touch the glass, 25.4 mm wide each": {
+ "stand-off: 44.5 mm printed, 45.0 mm from sticker to mesh": {
   "ok": true,
   "value": {
-   "x_ranges": [
-    [
-     -155.0,
-     -129.6
-    ],
-    [
-     129.6,
-     155.0
-    ]
+   "ledge_z": [
+    44.5
    ],
-   "contact_cm2": 218.3
+   "sticker_to_mesh": 45.0
   }
- },
- "280 x 400 opening is clear": {
-  "ok": true,
-  "value": "0 mm3 inside"
- },
- "opening is exactly that size on both axes": {
-  "ok": true,
-  "value": "parts start at 140.0 and 200.0 mm from centre"
- },
- "open tunnel, top and bottom": {
-  "ok": true,
-  "value": {
-   "clear_width": 259.2,
-   "clear_height": 38.3
-  }
- },
- "20 insert bores, 3.2 mm x 5.0 mm deep": {
-  "ok": true,
-  "value": {
-   "count": 20,
-   "bottom_z": [
-    39.5
-   ],
-   "depth": 5.0
-  }
- },
- "20 trim holes 2.4 mm, centred on the bores": {
-  "ok": true,
-  "value": {
-   "count": 20,
-   "worst_offset_mm": 0.0
-  }
- },
- "2.0 mm of plastic all round every bore": {
-  "ok": true,
-  "value": "0.9990 of a full 2.0 mm ring"
- },
- "0.5 mm x 45 deg lead-in on every bore": {
-  "ok": true,
-  "value": 20
  },
  "no two assembled parts overlap": {
   "ok": true,
   "value": {
-   "pairs": 32,
-   "worst_mm3": 0
+   "parts": 17,
+   "pairs": 136,
+   "worst_mm3": 0,
+   "control_mm3": 2.3
   }
  },
- "dovetail clearance 0.20 to 0.25 mm per side": {
+ "side joint: 0.30 mm of air all round, slides in by hand": {
   "ok": true,
   "value": {
-   "side splice": 0.22,
-   "bar splice": 0.22,
-   "bar to side": 0.22,
-   "bar to side, other end": 0.22,
-   "trim long joint": 0.22,
-   "trim short joint": 0.22
+   "nearest_wall_mm": 0.3,
+   "free_play_mm": {
+    "sideways": 0.3,
+    "sideways, other way": 0.3,
+    "up from the bed / down": 0.424,
+    "other way": 0.3
+   },
+   "engagement_mm": 26.0,
+   "lead_in_mm": 1.5,
+   "overlap_while_sliding_mm3": 0.0
   }
  },
- "edge guard: closed 2.2 mm lip outside the wire ends, mesh pocket, pinch ridge": {
+ "bar joint: 0.30 mm of air all round, slides in by hand": {
   "ok": true,
   "value": {
-   "lip_closed": 0.9988,
-   "ridge_closed": 0.9987,
-   "pocket_mm": 0.6,
-   "ridge_gap_mm": 0.2
+   "nearest_wall_mm": 0.3,
+   "free_play_mm": {
+    "sideways": 0.3,
+    "sideways, other way": 0.3,
+    "up from the bed / down": 0.424,
+    "other way": 0.3
+   },
+   "engagement_mm": 24.0,
+   "lead_in_mm": 1.5,
+   "overlap_while_sliding_mm3": 0.0
   }
  },
- "298 x 418 sheet drops in without touching a wall or screw": {
+ "corner, right: 0.30 mm of air all round, slides in by hand": {
   "ok": true,
-  "value": "0 mm3"
+  "value": {
+   "nearest_wall_mm": 0.3,
+   "free_play_mm": {
+    "sideways": 0.3,
+    "sideways, other way": 0.3,
+    "up from the bed / down": 0.424,
+    "other way": 0.3
+   },
+   "engagement_mm": 17.7,
+   "lead_in_mm": 1.5,
+   "overlap_while_sliding_mm3": 0.0
+  }
  },
- "slices with no supports, no warnings, at most 160 g": {
+ "corner, left: 0.30 mm of air all round, slides in by hand": {
+  "ok": true,
+  "value": {
+   "nearest_wall_mm": 0.3,
+   "free_play_mm": {
+    "sideways": 0.3,
+    "sideways, other way": 0.3,
+    "up from the bed / down": 0.424,
+    "other way": 0.3
+   },
+   "engagement_mm": 17.7,
+   "lead_in_mm": 1.5,
+   "overlap_while_sliding_mm3": 0.0
+  }
+ },
+ "3.4 mm holes of strips and frame are concentric": {
+  "ok": true,
+  "value": {
+   "stations": 26,
+   "worst_offset_mm": 0.0
+  }
+ },
+ "every hole is open all the way: M3 x 8 to M3 x 25": {
+  "ok": true,
+  "value": {
+   "probe_mm": 3.39,
+   "free_depth_below_the_strip_mm": 27.3,
+   "worst_mm3": 0.0,
+   "control_mm3": 2.74,
+   "clamped_plastic_mm": 5.8,
+   "thread_of_M3x8_in_nut_mm": 2.2
+  }
+ },
+ "nut pockets 5.75 x 2.8 mm, reachable from behind": {
+  "ok": true,
+  "value": {
+   "count": 26,
+   "worst_mm3": 0.0,
+   "control_wider_mm3": 2.49,
+   "control_deeper_mm3": 1.88
+  }
+ },
+ "zip-tie slots 4.5 x 2.2 mm, two at every station, a 3.6 mm tie goes round": {
+  "ok": true,
+  "value": {
+   "slots": 52,
+   "worst_mm3": 0.0,
+   "control_mm3": 4.44,
+   "closed_tie_mm3": 0.0
+  }
+ },
+ "side joint lock: hole, nut pocket and two tie slots go through both parts": {
+  "ok": true,
+  "value": {
+   "clear_mm3": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "control_mm3": [
+    8.07,
+    2.81,
+    11.4
+   ],
+   "plastic_between_head_and_nut_mm": 15.2
+  }
+ },
+ "only the two side feet touch the glass, 25.4 mm wide, flat": {
+  "ok": true,
+  "value": {
+   "x_ranges": [
+    [
+     -158.0,
+     -132.6
+    ],
+    [
+     132.6,
+     158.0
+    ]
+   ],
+   "contact_cm2": 221.4
+  }
+ },
+ "open tunnel, top and bottom": {
+  "ok": true,
+  "value": {
+   "clear_width": 265.2,
+   "clear_height": 38.7,
+   "inside_mm3": 0.0
+  }
+ },
+ "280 x 400 mesh opening is clear, and exactly that size": {
+  "ok": true,
+  "value": {
+   "only_the_feet_reach_further_in_mm": 7.4,
+   "inside_mm3": 0.0,
+   "control_mm3": [
+    661.7,
+    416.6
+   ]
+  }
+ },
+ "298 x 418 sheet lies flat inside the strips and clear of every screw": {
+  "ok": true,
+  "value": {
+   "spare_per_side_mm": 1.2,
+   "worst_mm3": 0.0,
+   "control_mm3": 51.2,
+   "screw_overlap_mm3": 0.0
+  }
+ },
+ "a plastic lip closes off the wire ends on all four edges": {
+  "ok": true,
+  "value": {
+   "lines_tested": 14324,
+   "thinnest_lip_mm": 3.6,
+   "strip_gap_mm": 0.3
+  }
+ },
+ "sun shade: its tie slots line up with the slots in the side; open at the top and the bottom": {
+  "ok": true,
+  "value": {
+   "tie_mm3": 0.0,
+   "control_mm3": 25.9,
+   "chimney_mm3": 0.0,
+   "size_mm": [
+    55.0,
+    65.0,
+    16.0
+   ]
+  }
+ },
+ "slicer: Bambu Studio, P1S 0.4 mm, 0.20 mm layers, 3 walls, 15 % infill, supports off": {
   "ok": true,
   "value": {
    "petg": {
-    "grams": 149.4,
-    "time_s": 19134,
-    "plates": 2,
-    "supports": 0.0,
+    "grams": [
+     255.1,
+     93.4
+    ],
+    "time_s": [
+     24610,
+     11485
+    ],
+    "supports_g": 0.0,
     "warnings": 0
    },
    "pla": {
-    "grams": 150.5,
-    "time_s": 18959,
-    "plates": 2,
-    "supports": 0.0,
+    "grams": [
+     265.3,
+     97.1
+    ],
+    "time_s": [
+     22396,
+     10467
+    ],
+    "supports_g": 0.0,
     "warnings": 0
    }
   }

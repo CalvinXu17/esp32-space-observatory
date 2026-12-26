@@ -25,7 +25,7 @@ step "printable parts are closed"; python3 - <<'P'
 import glob, zipfile, numpy as np
 for f in sorted(glob.glob("hardware/reflector/stl/*.stl")):
     b = open(f, "rb").read(); t = np.frombuffer(b, np.dtype([("n", "<f4", 3), ("v", "<f4", (3, 3)), ("a", "<u2")]), offset=84); _, i = np.unique(np.round(t["v"].reshape(-1, 3).astype(float), 5) + 0.0, axis=0, return_inverse=True); e = np.sort(np.stack([i.reshape(-1, 3)[:, [k, (k + 1) % 3]] for k in range(3)]).reshape(-1, 2), axis=1); assert (np.unique(e, axis=0, return_counts=True)[1] == 2).all(), f
-assert len(glob.glob("hardware/reflector/stl/*.stl")) == 8 and all(zipfile.ZipFile(f).testzip() is None for f in glob.glob("hardware/reflector/3mf/*.3mf")); print("PASS")
+assert len(glob.glob("hardware/reflector/stl/*.stl")) == 9 and all(zipfile.ZipFile(f).testzip() is None for f in glob.glob("hardware/reflector/3mf/*.3mf")); print("PASS")
 P
 [ -z "${ESP_SDR_REPO:-}" ] || { step "the firmware patch applies to ESP-SDR 3ab3b65b"; git clone -q "$ESP_SDR_REPO" "$tmp/s"; git -C "$tmp/s" checkout -q 3ab3b65b; git -C "$tmp/s" apply --check "$w/firmware/esp-sdr-3ab3b65b.patch"; echo PASS; }
 echo; echo "ALL $n STEPS PASS on $(uname -m)"

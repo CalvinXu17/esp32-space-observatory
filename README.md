@@ -65,7 +65,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 ## What is in the box
 | Folder | | State |
 |---|---|---|
-| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit | builds; the image of this release was audited, not flashed |
+| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit | builds; the image of this release was flashed  (12/26/2026)|
 | [`decoders/`](decoders/README.md) | LTE, 5G NR (with TS 38.211 5.4 phase-restart fix), BLE, satellite radio in C11 and Python; 40 ms lock on SIB1; an integer-only receiver that fits on the chip | used on real signals; the on-chip one only offline |
 | [`observatory/`](observatory/) | live receiver, page with 3D sky, demo | works |
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |

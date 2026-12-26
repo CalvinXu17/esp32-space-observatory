@@ -49,6 +49,13 @@ Open `/kiosk` on an old tablet, or point an e-ink frame, Home Assistant or a $14
 
 The main page itself fits phones, foldables and tablets; *Add to Home Screen* makes it look like an app.
 
+### With a Flipper Zero (optional)
+It adds what the ESP32 cannot tune to: 400 to 406 MHz, 435 to 438 MHz and the ISM bands below 1 GHz. No custom firmware, receive only:
+```bash
+python3 addons/flipper/flipper_bridge.py | python3 observatory/addon_pipe.py flipper     # then start the server with ADDONS=flipper
+```
+Setup in 5 minutes, and what a bare Flipper can and cannot hear: [`addons/flipper/`](addons/flipper/README.md).
+
 ### Multi-station network (optional)
 The panel **Stations of the network** at the lower right says `none` until you name a collector: a small server, also in this repository, that puts many stations on one map. There is no public one; anybody can run one. In `.env`:
 ```bash
@@ -98,6 +105,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 | [`decoders/`](decoders/README.md) | LTE, 5G NR (with TS 38.211 5.4 phase-restart fix), BLE, satellite radio in C11 and Python; 40 ms lock on SIB1; an integer-only receiver that fits on the chip | used on real signals; the on-chip one only offline |
 | [`observatory/`](observatory/) | live receiver, page with 3D sky, [photo frame and kiosk](docs/PHOTO_FRAME.md), demo | works |
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |
+| [`addons/flipper/`](addons/flipper/README.md) | optional: a **Flipper Zero** with stock firmware as a receive-only ear below 1 GHz: weather balloon and 70 cm satellite bands, ISM. Levels and carriers, no decoding of balloons or satellites | tested on a synthetic Flipper, **not yet on a real one** |
 | [`collector/`](collector/README.md) | optional: many stations on one map. **Off by default** | works, tested locally |
 | [`sdio-sdr/`](sdio-sdr/README.md) | 2 MS/s without gaps into a Raspberry Pi 5, with Linux driver | **experimental:** simulated, never run on wires |
 | [`hardware/reflector/`](hardware/reflector/README.md) | printable 45 mm flat mesh reflector | **printed & measured:** +1.7 to +2.8 dB on 2.33 GHz GEO, -1.2 to -1.8 dB room floor ([results](docs/window-reflector.md)) |

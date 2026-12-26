@@ -1,0 +1,13 @@
+App(
+    appid="listentospace_rx",
+    name="ListenToSpace RX",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="listentospace_rx_app",
+    requires=["gui"],
+    stack_size=4 * 1024,
+    fap_category="Sub-GHz",
+    fap_version="1.0",
+    fap_author="Keven Crick",
+    fap_weburl="https://github.com/Keven-Crick/esp32-space-observatory",
+    fap_description="Receive-only level scanner for weather balloons, 70 cm satellites and ISM bands",
+)

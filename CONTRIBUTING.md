@@ -12,4 +12,4 @@ scripts/test_repo.sh         # a few minutes, no hardware needed
 - Keep it small: C11 and Python, no new dependencies without a reason.
 - Contributions are under the licence of the file they change ([NOTICE.md](NOTICE.md)). By contributing you confirm that you may license them so.
 
-Wanted: first runs of `sdio-sdr/` on real wires, a flashed build of `decoders/onchip/`, a measured reflector, antenna switch support for other C6 boards.
+Wanted: first runs of `sdio-sdr/` on real wires, first runs of `addons/flipper/` on a real Flipper Zero, a flashed build of `decoders/onchip/`, a measured reflector, antenna switch support for other C6 boards.

@@ -78,8 +78,11 @@ def scene(state, sky, now, demo=False, paused=False):
         D["c", r["tech"], r["fc_mhz"], r.get("pci")] = dict(kind="cell", name="%s tower" % r["tech"], what="SIB1 decoded" if sib else "MIB decoded" if mib else "sync only", more="%.1f MHz" % r["fc_mhz"], value="%.0f dB" % r["snr_db"] if r.get("snr_db") is not None else "", tier="decoded" if sib or mib else "carrier", t=when(r["ts_utc"]))
     B = [r for r in state["ble"] if r["crc_ok"]]
     if B: D["b"] = dict(kind="ble", name="Bluetooth LE", what="advertising", more="channel %d" % B[-1]["channel"], value="%d pkt" % sum(r["crc_ok"] for r in B), tier="decoded", t=when(B[-1]["ts_utc"]))
+    for signal in (True, False):                                          # optional external hardware: its newest signal and its newest level. Not the detail text
+        r = next((r for r in reversed(state["addon"]) if r.get("value") and bool(r["tier"]) == signal), None)
+        if r: D["x", signal] = dict(kind="addon", name=r["title"], what={"decoded": "decoded", "carrier": "received"}.get(r["tier"], "measured"), more=r["source"], value=r["value"], tier=r["tier"], t=when(r["ts_utc"]))
     bands = [dict(key=k, avg=b["avg_db"], ctl=b["ctl_db"], t=when(b["ts_utc"])) for k, b in sorted(state["bands"].items())]
-    return dict(now=now, demo=demo, stopped=st == "stopped", paused=paused, note=note, ready=bool(sky and sky.get("craft")), up=up, decodes=sorted(D.values(), key=lambda d: (now - d["t"] > 600, ("sat", "cell", "ble", "part").index(d["kind"]), -d["t"])), bands=bands,
+    return dict(now=now, demo=demo, stopped=st == "stopped", paused=paused, note=note, ready=bool(sky and sky.get("craft")), up=up, decodes=sorted(D.values(), key=lambda d: (now - d["t"] > 600, ("sat", "addon", "cell", "ble", "part").index(d["kind"]), -d["t"])), bands=bands,
                 named=sum(k[0] == "s" for k in D), cells=sum(k[0] == "c" for k in D))
 
 

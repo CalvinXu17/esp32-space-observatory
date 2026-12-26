@@ -11,7 +11,7 @@ ADDONS=NAME python3 observatory/server.py                   # or ADDONS in .env,
 | Add-on | Unlocks | Why the C6 cannot | Status here |
 |---|---|---|---|
 | **RTL-SDR** (24 to 1766 MHz) | ADS-B aircraft 1090 MHz, Meteor-M weather pictures 137 MHz, FM 88 to 108 MHz, sensors 433 / 915 MHz | outside its synthesiser range | interface ready, use the usual programs |
-| **Flipper Zero** or a CC1101 | bursts and levels around 315, 433, 868, 915 MHz | outside its range | interface ready, bring your own receive script |
+| **Flipper Zero** | levels and carriers at 400 to 406 MHz (weather balloons) and 435 to 438 MHz (satellites), packets at 315, 433.92, 868, 915 MHz | outside its range | [bridge included](../addons/flipper/README.md), stock firmware; tested on a synthetic Flipper, not yet on a real one |
 | **Raspberry Pi 5 over SDIO** | 2 MS/s without gaps instead of 1 ms every 36 ms | USB of the C6 is too slow | written and simulated, **not yet run on hardware** |
 | **Android or Linux tablet** | FM radio, GNSS, Wi-Fi survey with its own chips | different receivers | interface ready |
 | **LNA with filter** | weaker cells and satellites | the noise figure and the missing input filter of the C6 | not measured here |
@@ -27,8 +27,22 @@ Optional external hardware required: RTL-SDR (about $30) and an antenna for the 
 
 An RTL-SDR cannot receive the 1992.5 MHz satellites: its range ends at 1766 MHz. The two complement each other.
 
-## Flipper Zero, sub-GHz
-Optional external hardware required. Use receive functions only and feed what they see through `addon_pipe.py flipper`. No Flipper firmware is part of this repository. Its CC1101 receives 300 to 348, 387 to 464 and 779 to 928 MHz.
+## Flipper Zero, below 1 GHz
+Optional external hardware required: a Flipper Zero with its stock firmware and an SD card, and a USB cable. **The full guide is in [`addons/flipper/`](../addons/flipper/README.md).** In short:
+```bash
+pip install pyserial                                                                  # once
+python3 addons/flipper/flipper_bridge.py | python3 observatory/addon_pipe.py flipper  # on the Flipper: Settings > System > Debug: ON, no app open
+ADDONS=flipper python3 observatory/server.py                                          # in a second window; add --demo without an ESP32
+```
+- **What you get:** the noise floor and carriers from 400 to 406 MHz (weather balloons) and 435 to 438 MHz (amateur satellites, ISS repeater on 437.800 MHz), and levels and packets on 315, 433.92, 868.35 and 915 MHz. On the page, on `/kiosk` and in `/api/frame.png`.
+- **What you do not get:** the data of a balloon or a satellite. The command line of the Flipper tells that a carrier is there and how strong it is. For decoding take an RTL-SDR.
+- **How far it hears, calculated:** with the built-in antenna, outdoors in a quiet place, a balloon at 10 km but not at 30 km. Satellites as a rule not at all; they need an outdoor antenna, best a Yagi with a preamplifier, and the radio inside the Flipper has no connector for one. Indoors all of it gets much worse.
+- **Receive only:** the bridge can send four commands, all of them receive or information commands, and refuses everything else.
+- **Privacy:** the name and serial number of the Flipper and the codes of remote controls never leave the bridge.
+
+[`addons/flipper/fap/`](../addons/flipper/fap/README.md) has the source of a small receive-only app with a narrower filter, about 10 dB less noise, and a trace on the screen. It compiles; it has not been run on a Flipper yet.
+
+The firmware allows 300 to 348, 387 to 464 and 779 to 928 MHz.
 
 ## Raspberry Pi 5 over SDIO
 Optional external hardware required: Pi 5, six wires under 10 cm, five 10 kOhm and six 33 Ohm resistors. See [`sdio-sdr/`](../sdio-sdr/README.md). It uses its own firmware, so this board is then not available to the observatory page. The recordings export to SigMF.

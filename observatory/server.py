@@ -115,7 +115,7 @@ def follow(store, cfg, stop):
             with open(f, "rb") as h: h.seek(pos); b = h.read(1 << 20)
             b = b[:b.rfind(b"\n") + 1]; at[n] = pos + len(b)
             for l in b.splitlines():
-                try: r = json.loads(l); store.add(dict(type="addon", source=n, ts_utc=str(r["ts_utc"])[:30], title=str(r["title"])[:80], detail=str(r.get("detail", ""))[:300], freq_mhz=float(r["freq_mhz"]) if r.get("freq_mhz") is not None else None))
+                try: r = json.loads(l); r.get("value") and when(r["ts_utc"]); store.add(dict(type="addon", source=n, ts_utc=str(r["ts_utc"])[:30], title=str(r["title"])[:80], detail=str(r.get("detail", ""))[:300], freq_mhz=float(r["freq_mhz"]) if r.get("freq_mhz") is not None else None, **({"value": str(r["value"])[:12], "tier": r["tier"] if r.get("tier") in ("decoded", "carrier") else None} if r.get("value") else {})))
                 except (ValueError, KeyError, TypeError): continue
 
 

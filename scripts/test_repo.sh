@@ -13,14 +13,14 @@ cd "$w"; n=0; step() { n=$((n + 1)); echo; echo "[$n] $*"; }
 step "checksums"; [ ! -f SHA256SUMS ] || sha256sum --quiet --strict -c SHA256SUMS && echo PASS
 step "privacy"; if [ -n "$words" ]; then python3 scripts/privacy_audit.py --need-words --words "$words"; else python3 scripts/privacy_audit.py; fi
 step "no transmit call in the sources"
-! grep -rnE 'esp_wifi_80211_tx|esp_wifi_connect|esp_now_send|esp_ble_gap_start_adv|ble_gap_adv_start|esp_ieee802154_transmit|esp_phy_(wifi|ble|802154)_tx|tx_contin_en|WIFI_MODE_(STA|AP)|hackrf_transfer|rpitx' --include='*.c' --include='*.h' --include='*.S' --include='*.py' --include='*.patch' --exclude=firmware_tx_audit.py . && echo PASS
+! grep -rnE 'esp_wifi_80211_tx|esp_wifi_connect|esp_now_send|esp_ble_gap_start_adv|ble_gap_adv_start|esp_ieee802154_transmit|esp_phy_(wifi|ble|802154)_tx|tx_contin_en|WIFI_MODE_(STA|AP)|hackrf_transfer|rpitx|furi_hal_subghz_(tx|start_async_tx|write_packet)|subghz_(devices_(set_tx|start_async_tx)|transmitter_)|subghz (tx|chat)|tx_from_file|tx_carrier|CC1101_STROBE_STX|cc1101_switch_to_tx' --include='*.c' --include='*.h' --include='*.S' --include='*.py' --include='*.patch' --exclude=firmware_tx_audit.py . && echo PASS
 step "C decoders: gcc -O2 -Wall, 0 errors"; make -s -C decoders CFLAGS="-O2 -std=gnu11 -ffast-math -Wall" 2> "$tmp/cc.log" || { cat "$tmp/cc.log"; exit 1; }; grep -c 'error:' "$tmp/cc.log" && exit 1; echo "PASS ($(grep -c 'warning:' "$tmp/cc.log") style warnings, $(grep 'warning:' "$tmp/cc.log" | grep -vcE 'misleading-indentation|missing-braces' || true) others)"
 step "decoders on the synthetic recordings, with negative controls"; python3 tests/check_decoders.py
 step "live receiver against a synthetic board on a pseudo terminal"; python3 tests/test_live_path.py 2
 step "page, network client and collector"; python3 tests/test_network.py
 step "positioning: an invented receiver in London, and the control"; python3 positioning/demo.py | tr -d '\n '; echo; python3 positioning/demo.py --shuffle | tr -d '\n '; echo
 step "2 MS/s SDIO: firmware core, driver link, reader and verifier with damaged streams"; sh sdio-sdr/tests/run_all.sh | grep -vE '^PASS|^ ' ; make -s -C sdio-sdr/pi5_sdio_driver reader
-step "add-on input"; echo '{"model":"Test sensor","freq":433.92,"temperature_C":21.5}' | DATA_DIR="$tmp/d" python3 observatory/addon_pipe.py rtlsdr && grep -q '"title": "Test sensor"' "$tmp/d/addons/rtlsdr.jsonl" && echo PASS
+step "add-on input, and the Flipper Zero bridge against a synthetic one"; echo '{"model":"Test sensor","freq":433.92,"temperature_C":21.5}' | DATA_DIR="$tmp/d" python3 observatory/addon_pipe.py rtlsdr && grep -q '"title": "Test sensor"' "$tmp/d/addons/rtlsdr.jsonl" && echo PASS; python3 tests/test_flipper.py
 step "printable parts are closed"; python3 - <<'P'
 import glob, zipfile, numpy as np
 for f in sorted(glob.glob("hardware/reflector/stl/*.stl")):

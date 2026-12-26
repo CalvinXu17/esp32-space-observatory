@@ -1,0 +1,55 @@
+name: Bug report
+description: The project does something wrong, such as a crash, a bad result or an error in the documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Please leave out coordinates, cell numbers, area codes, raw recordings, and your `.env` and `data/`: they can show where you live.
+
+        If `TXAUDIT` shows `after_boot_blocked` above 0, unplug the board first, then report it here.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it happened
+      options:
+        - Building the firmware
+        - Flashing the board
+        - Live receiver (server.py with a board)
+        - Demo (server.py --demo)
+        - The page in the browser
+        - A decoder or another script
+        - Documentation
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got.
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Error or last lines of output
+      description: Paste the text. Remove lines with "satellites:" or "cells near", they hold cell numbers.
+      render: text
+  - type: input
+    id: board
+    attributes:
+      label: Board
+      description: Leave empty if no board was involved.
+      placeholder: Seeed XIAO ESP32-C6
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and Python version
+      placeholder: Ubuntu 24.04, Python 3.12
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: What "git rev-parse --short HEAD" prints, or the release.
+      placeholder: v1.1.0

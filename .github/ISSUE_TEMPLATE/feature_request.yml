@@ -1,0 +1,31 @@
+name: Feature request
+description: Something the project should do, or do differently.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project only receives. Ideas that need transmitting, backscatter, jamming, replay or decryption are closed without discussion ([why](https://github.com/Keven-Crick/esp32-space-observatory/blob/main/SECURITY.md)).
+  - type: textarea
+    id: what
+    attributes:
+      label: What you want to be able to do
+      description: The task, not the solution.
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it belongs
+      options:
+        - Firmware
+        - Decoders
+        - Live receiver or page
+        - Hardware (antenna, reflector, other boards)
+        - Documentation
+        - Not sure
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything that helps
+      description: Which board you have, what you tried, links.

@@ -1,0 +1,31 @@
+name: Problem or question
+description: You cannot get something working, or something is not clear. You do not need to know whether it is a bug.
+labels: [question]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Please leave out coordinates, cell numbers, area codes, raw recordings, and your `.env` and `data/`: they can show where you live.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What you are trying to do
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, or what is not clear
+      description: If there is an error message, paste it. Remove lines with "satellites:" or "cells near", they hold cell numbers.
+    validations:
+      required: true
+  - type: textarea
+    id: tried
+    attributes:
+      label: What you have tried
+  - type: input
+    id: setup
+    attributes:
+      label: Your setup
+      description: Board, antenna and operating system, as far as they matter here.
+      placeholder: XIAO ESP32-C6, 2.4 GHz sticker antenna, Ubuntu 24.04

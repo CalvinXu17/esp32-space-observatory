@@ -4,7 +4,7 @@
 Each time you press Enter the firmware's antenna switch flips between ON (ANT 1, the U.FL connector) and OFF (ANT 2, switch released), and the script
 measures three bands. Leave the antenna plugged in: the switch does the swapping. Signals from outside must rise with ON and fall with OFF.
     Enter  flip the switch and measure        b  measure the small antenna on the board (ANT 0)        q  finish and show the result
-Default port: /dev/ttyACM0. Needs pyserial. Receive only. At the end the switch is back on the board antenna, as after power-up.
+Only for boards with an antenna switch, so not for the ESP32-S3. Default port: /dev/ttyACM0. Needs pyserial. Receive only. At the end the switch is back on the board antenna, as after power-up.
 Levels are dB on the receiver's own scale, not dBm. The 3 dB and 1.5 dB limits are rules of thumb, not measured ones.
 Exit code: 0 the antenna works, 1 it does not or is not clear, 2 no usable board.
 Reads the panorama format of firmware/p3a_ext.h; bands and gains are those of decoders/bands.py by Keven Crick (GPL-3.0). SPDX-License-Identifier: GPL-3.0-only"""
@@ -113,6 +113,7 @@ def session(board):
     n = "SYNC %d" % (int(time.time() * 1000) % 10 ** 9); board.p.write(b"\n")
     if board.ask(n, n) != n and board.ask(n, n) != n: raise Stop("the board does not answer")
     r = board.ask("FSID", "FSID")
+    if "has_rf_switch=0" in r: raise Stop("this board has no antenna switch, so this test cannot work. Watch the Spectrum panel of the observatory instead while you cover or move the antenna")
     if "chip=esp32c6" not in r: raise Stop("this is not the observatory firmware on an ESP32-C6 (%s)" % (r or "no answer"))
     R = {s: [] for s in ANT}; state = "OFF"
     print("Leave the antenna plugged in. Enter: flip the switch and measure.  b: board antenna.  q: finish.\nFlip it at least four times, so that there are two readings of each.\n")
@@ -143,8 +144,7 @@ def main():
     except KeyboardInterrupt: print("\nstopped"); return 1
     finally:
         try:
-            for c in ("GAIN HARDWARE", "ANT 0"): board.ask(c, "OK")
-            print("Antenna switch: board antenna (ANT 0), as after power-up.")
+            if [board.ask(c, "OK") for c in ("GAIN HARDWARE", "ANT 0")][1] == "OK ANT 0": print("Antenna switch: board antenna (ANT 0), as after power-up.")
         except OSError: pass
         board.p.close()
 

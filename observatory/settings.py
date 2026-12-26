@@ -4,8 +4,8 @@ import json, os, pathlib
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEFAULTS = dict(
     LAT=0.0, LON=0.0, ALT_KM=0.0,            # where the antenna is. Stays on this computer
-    SERIAL_PORT="/dev/ttyACM0", ANTENNA=1,   # ANTENNA: 1 external connector, 0 ceramic antenna on the board
-    CLOCK_PPM="", MAX_DIE_C=53.0,            # CLOCK_PPM: crystal error of the board; empty = measure it on an LTE tower
+    SERIAL_PORT="/dev/ttyACM0", ANTENNA=1,   # ANTENNA: 1 external connector, 0 ceramic antenna on the board; only for boards with an antenna switch
+    CLOCK_PPM="", MAX_DIE_C="",              # CLOCK_PPM: crystal error of the board; empty = measure it on an LTE tower. MAX_DIE_C: pause at this chip temperature; empty = 53 for the C6, 68 for the S3
     HTTP_HOST="127.0.0.1", HTTP_PORT=8080, DATA_DIR="data",
     ADDONS="",                               # optional external hardware, for example "rtlsdr,flipper" (docs/OPTIONAL_HARDWARE.md)
     AGGREGATOR_URL="", AGGREGATOR_TOKEN="",  # empty = this station reports to nobody

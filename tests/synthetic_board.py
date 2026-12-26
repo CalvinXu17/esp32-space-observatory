@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""synthetic_board.py: an ESP32-C6 that does not exist, behind a pseudo terminal. It speaks the text protocol of the firmware and computes its samples with samples/make_samples.py,
+"""synthetic_board.py: an ESP32-C6 or ESP32-S3 that does not exist, behind a pseudo terminal. It speaks the text protocol of the firmware and computes its samples with samples/make_samples.py,
 also for timed bursts, so the complete live path can run without hardware. Used by tests/test_live_path.py and samples/make_demo_feed.py.
 Needs NumPy. Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
 import os, pathlib, pty, struct, sys, threading, time, tty, zlib
@@ -10,8 +10,8 @@ PH = struct.Struct("<IIIHHHHhhBBBB")
 
 
 class SyntheticBoard:
-    def __init__(s, seed=1, sabotage=False):
-        s.master, slave = pty.openpty(); tty.setraw(slave); s.port = os.ttyname(slave); s.slave = slave; s.g = np.random.default_rng(seed); s.mhz, s.ant, s.t, s.seq, s.commands = 2437, 0, 5.0, 0, []; s.nr = M.NR(); s.nr.MHZ = 1947.85; s.sabotage = sabotage; threading.Thread(target=s.serve, daemon=True).start()
+    def __init__(s, seed=1, sabotage=False, chip="esp32c6"):
+        s.chip, s.clk = chip, 160 if chip == "esp32c6" else 240; s.master, slave = pty.openpty(); tty.setraw(slave); s.port = os.ttyname(slave); s.slave = slave; s.g = np.random.default_rng(seed); s.mhz, s.ant, s.t, s.seq, s.commands = 2437, 0, 5.0, 0, []; s.nr = M.NR(); s.nr.MHZ = 1947.85; s.sabotage = sabotage; threading.Thread(target=s.serve, daemon=True).start()
 
     def out(s, b):
         while b: b = b[os.write(s.master, b[:4096]):]
@@ -27,9 +27,9 @@ class SyntheticBoard:
 
     def burst(s, count, n, rate, fmt, shift, T, frac, phi0, W):
         """the snapshot number i starts at the first cycle k * T + (phi0 + i * W) mod T that can still be met, as in the firmware"""
-        f = 160e6 * (1 + M.PPM * 1e-6); P = T + frac / 65536
+        f = s.clk * 1e6 * (1 + M.PPM * 1e-6); P = T + frac / 65536
         for i in range(count):
-            now = s.t * f; o = (phi0 + i * W) % P; k = int(np.ceil((now - o) / P)); c = int(np.floor(k * P)) + int(o); cyc, t = M.times(c / f); s.out(M.frame(s.signal(t) + s.g.normal(size=M.NS) + 1j * s.g.normal(size=M.NS), cyc, s.seq, s.mhz)); s.seq += 1; s.t = c / f + 0.0355
+            now = s.t * f; o = (phi0 + i * W) % P; k = int(np.ceil((now - o) / P)); c = int(np.floor(k * P)) + int(o); _, t = M.times(c / f); b = M.frame(s.signal(t) + s.g.normal(size=M.NS) + 1j * s.g.normal(size=M.NS), c, s.seq, s.mhz); s.out(b); s.seq += 1; s.t = c / f + 0.0355
         s.out(b"\nTBEND done sent=%d bad=0 temp=41.5 tones_after=0\n" % count)
 
     LINES = ((2330.207, 1.9, 6.0), (2335.305, .85, 4.0), (2342.205, .85, 3.2), (2142.0, 4.5, 9.0), (1968.0, 7.0, 5.0), (2595.0, 9.0, 7.0), (2412.0, 9.0, 16.0), (2437.0, 9.0, 11.0), (2462.0, 9.0, 13.0))
@@ -43,6 +43,7 @@ class SyntheticBoard:
                     if 2400 < fc < 2480 and s.g.random() < .55: continue
                     q = 10 * np.log10(10 ** (q / 10) + 10 ** ((40 + shape + db) / 10) * (np.abs(f - fc) < w))
             q[np.abs(f - round(lo / 40) * 40) < .05] += 11             # a crystal harmonic, there with and without the antenna
+            if s.chip == "esp32s3" and i % 3 == 0: q[np.abs(d - np.round(d)) < .06] += 15      # rectified Wi-Fi beacons: a comb on whole MHz from the tuning, in every third look. 5 dB on average, 2.5 with tunings half a MHz apart; 4 make a line
             h = PH.pack(0x314e3350, int(round(lo * 1000)), i * 900, i, nf, 76, 0, 0, 0, navg, 60, 5, 1); b = h + np.clip(np.round(2 * q), 0, 255).astype(np.uint8).tobytes(); s.out(b + struct.pack("<I", zlib.crc32(b)))
         s.out(b"\nPNEND sent=%d bad=0 pass1_us=1 total_us=1 temp=41.5 tones_after=0\n" % count)
 
@@ -58,9 +59,10 @@ class SyntheticBoard:
                 if w[0] == "SYNC": s.out(l + b"\n")
                 elif w[0] == "TEMP": s.out(b"TEMP 41.5\n")
                 elif w[0] == "TXAUDIT": s.out(b"TXAUDIT rx_only=1 boot_cal_tones=57 after_boot_blocked=%d slots=1\n" % s.sabotage)
-                elif w[0] == "FSID": s.out(b"FSID chip=esp32c6 cpu_mhz=160 gain_max=79 synthetic=1\n")
+                elif w[0] == "FSID": s.out(b"FSID chip=esp32c6 cpu_mhz=160 gain_max=79 synthetic=1\n" if s.chip == "esp32c6" else b"FSID chip=esp32s3 cpu_mhz=240 gain_max=82 has_rf_switch=0 iq_invert=1 synthetic=1\n")
                 elif w[0] == "TB": s.burst(*map(int, a))
                 elif w[0] == "PN": s.panorama(*map(int, a))
+                elif w[0] == "ANT" and s.chip != "esp32c6": s.out(b"ERR no_rf_switch\n")
                 elif w[0] in ("ANT", "FREQ", "GAIN", "BANDWIDTH"):
                     if w[0] == "ANT": s.ant = int(a[0])
                     if w[0] == "FREQ": s.mhz = int(a[0])

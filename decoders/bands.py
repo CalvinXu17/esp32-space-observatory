@@ -1,4 +1,7 @@
-"""bands.py: panoramas of the ESP32-C6 (PN command) -> one stitched spectrum per band, with the antenna and with the antenna switch released (control). Pure standard library.
+"""bands.py: panoramas (PN command) -> one stitched spectrum per band, with the antenna and with the antenna switch released (control). Pure standard library.
+A board without an antenna switch, such as any ESP32-S3, has no control, and nothing here pretends otherwise: ctl_db is None, no line is called external, no excess is given.
+It spends the time of the control on a second sweep, tuned 0.5 MHz higher. A strong Wi-Fi access point puts false lines on whole MHz from every tuning: the code of its 1 Mb/s beacons
+repeats every microsecond, and the mixer rectifies it. With tunings on whole MHz only they pile up, with the second sweep they do not (measured on an ESP32-S3, firmware/README.md).
 Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only
 Gain 40 at 2.4 GHz: at 55 strong Wi-Fi clips 3 percent of the samples and smears over every channel.
 Levels are dB of the receiver's own scale at a fixed gain; they are not calibrated to dBm. A signal counts as external only where the antenna trace stands out and the control does not."""
@@ -15,6 +18,7 @@ BANDS = {
     "2320-2345": ("SiriusXM satellite radio", 40, 2332, 75, 2316000, 2000, 17, 24, 1, 2318.0, 0.125, 233, 1),
     "2496-2690": ("Band 41 (2.5 GHz 5G and LTE)", 40, 2590, 70, 2496000, 4000, 49, 16, 1, 2496.0, 1.0, 195, 1),
     "5745-5825": ("5.8 GHz Wi-Fi, 3rd harmonic", 54, 1927, 75, 1915000, 2000, 14, 16, 1, 5745.0, 0.5, 161, 3)}
+def heard_by(chip): return [k for k, b in BANDS.items() if b[-1] == 1 or chip == "esp32c6"]      # the third harmonic was received by the C6 only
 SDARS = ((2328.4, 2332.0, "Sirius satellite TDM, 2330.207 MHz"), (2334.6, 2336.0, "XM satellite TDM, 2335.305 MHz"), (2341.5, 2342.9, "XM satellite TDM, 2342.205 MHz"))      # siriusxm/sdars.py proves such a carrier by its symbol rate and QPSK
 REPEATER = ((2324.4, 2327.6, "Sirius ground repeaters, COFDM"), (2336.6, 2341.0, "XM ground repeaters, COFDM")); QUIET = ((2318.0, 2319.5), (2345.4, 2347.0))      # QUIET lies outside the service
 
@@ -40,8 +44,10 @@ def pn(board, args):
 USE = [(i, -(i if i < 256 else i - 512) * STEP) for i in range(512)]; USE = [(i, d) for i, d in USE if 0.45 < abs(d) < 17]      # words are LO - RF, so bin i is at LO - i
 
 
+
+
 def shape(R):
-    """filter response of the receiver, from the control: median over all tunings of each bin's distance to that tuning's median"""
+    """filter response of the receiver, from the control if there is one: median over all tunings of each bin's distance to that tuning's median"""
     M = [st.median(c[i] for i, _ in USE) for _, _, c in R]; return {i: st.median(c[i] - m for (_, _, c), m in zip(R, M)) for i, _ in USE}
 
 
@@ -66,12 +72,16 @@ def stitch(R, sh, f0, step, n, h):
 
 
 def lines(f0, step, avg, ctl):
-    """narrow lines 4 dB over their surroundings; internal when the control has them too"""
+    """narrow lines 4 dB over their surroundings; internal when the control has them too. Without a control: internal for multiples of 8 MHz, otherwise None, not known"""
     n = len(avg); w = round(2 / step); out = []; loc = lambda a, k: st.median(a[max(0, k - w):k + w + 1])
     for k in range(n):
         x = avg[k] - loc(avg, k)
         if x < 4 or avg[k] < max(avg[max(0, k - 4):k + 5]): continue
-        y = max(ctl[max(0, k - 2):k + 3]) - loc(ctl, k); f = round(f0 + k * step, 2); inside = y >= 3 or y > x - 3
+        f = round(f0 + k * step, 2)
+        if not ctl:
+            if not out or f - out[-1]["freq_mhz"] >= 0.8: clock = abs(f - round(f / 8) * 8) <= 0.12; out.append(dict(freq_mhz=f, prominence_db=round(x, 1), internal=clock or None, label="multiple of 8 MHz, taken for a clock harmonic of the board" if clock else "source unknown: this board has no control that could tell"))
+            continue
+        y = max(ctl[max(0, k - 2):k + 3]) - loc(ctl, k); inside = y >= 3 or y > x - 3
         if out and f - out[-1]["freq_mhz"] < 0.8: continue
         out.append(dict(freq_mhz=f, prominence_db=round(x, 1), internal=inside, label=("Bluetooth advertising channel, strong enough to pass the open switch" if inside and any(abs(f - q) <= 0.5 for q in (2402, 2426)) else "Bluetooth channel 39 and a crystal harmonic" if inside and abs(f - 2480) <= 0.5 else "crystal harmonic, also with the antenna off" if inside and abs(f - round(f / 8) * 8) <= 0.12 else "also there with the antenna off" if inside else "steady line, source unknown")))
     return sorted(out, key=lambda q: -q["prominence_db"])[:12]
@@ -92,16 +102,23 @@ def channels(R, sh):
 
 
 def sdars(A, C, f0, step):
-    """SiriusXM sweep -> excess (dB) of the satellite carriers and of the empty repeater parts over the quiet edges, antenna minus control"""
-    d = [p - q for p, q in zip(A, C)]; g = lambda s: [x for k, x in enumerate(d) if any(a <= f0 + k * step <= b for a, b in s)]; q = st.median(g(QUIET)); part = lambda L: [dict(from_mhz=a, to_mhz=b, excess_db=round(st.median(g(((a, b),))) - q, 2), service=n) for a, b, n in L]
+    """SiriusXM sweep -> excess (dB) of the satellite carriers and of the empty repeater parts over the quiet edges, antenna minus control if there is one"""
+    d = [p - q for p, q in zip(A, C)] if C else A; g = lambda s: [x for k, x in enumerate(d) if any(a <= f0 + k * step <= b for a, b in s)]; q = st.median(g(QUIET)); part = lambda L: [dict(from_mhz=a, to_mhz=b, excess_db=round(st.median(g(((a, b),))) - q, 2), service=n) for a, b, n in L]
     return dict(carriers=part(SDARS), repeater_bands=part(REPEATER), scatter_db=round(st.pstdev(g(QUIET)), 2))
 
 
 def measure(board, key, ant=1):
-    """both antenna switch positions of one band (antenna, switch released) -> record fields. Ends with the antenna selected."""
+    """both antenna switch positions of one band (antenna, switch released) -> record fields. Ends with the antenna selected. Without a switch: two sweeps with the only antenna, see above"""
     name, bw, mid, gain, lo, st_, cnt, avg, rep, f0, step, n, h = BANDS[key]
     for c in ("BANDWIDTH %d" % bw, "FREQ %d" % mid, "GAIN MANUAL %d" % gain): board.cmd(c)
-    a = [lo, st_, cnt, 512, avg, 1, 300, 0]; board.cmd("ANT 2"); C = pn(board, a); board.cmd("ANT %d" % ant); A = [r for _ in range(rep) for r in pn(board, a)]; sh = shape(C); FA, g0, A1, A2 = stitch(A, sh, f0, step, n, h); FC, _, C1, _ = stitch(C, sh, f0, step, n, h)
+    a = [lo, st_, cnt, 512, avg, 1, 300, 0]
+    if not board.switch:
+        A = [r for q in range(rep + 1) for r in pn(board, [lo + 500 * (q % 2)] + a[1:])]; sh = shape(A); FA, g0, A1, A2 = stitch(A, sh, f0, step, n, h); L = lines(g0, STEP, FA, None)
+        r = dict(type="band", band=key, name=name, antenna="fixed", control=None, gain=gain, f0_mhz=f0, step_mhz=step, avg_db=A1, peak_db=A2, ctl_db=None, floor_db=round(st.median(A1), 1), ctl_floor_db=None, external_excess_db=None, external_peak_mhz=None, clipped=sum(c for _, c, _ in A), lines=L, external_lines=None)
+        if key == "2400-2484": r["channels"], r["quiet_db"] = channels(A, sh)
+        if key == "2320-2345": r.update(sdars(A1, None, f0, step))
+        return r
+    board.cmd("ANT 2"); C = pn(board, a); board.cmd("ANT %d" % ant); A = [r for _ in range(rep) for r in pn(board, a)]; sh = shape(C); FA, g0, A1, A2 = stitch(A, sh, f0, step, n, h); FC, _, C1, _ = stitch(C, sh, f0, step, n, h)
     L = lines(g0, STEP, FA, FC)
     fl, fc = st.median(A1), st.median(C1); d = [p - q for p, q in zip(A1, C1)]; ext = [q for q in L if not q["internal"]]
     r = dict(type="band", band=key, name=name, antenna="ANT %d" % ant, control="antenna switch released", gain=gain, f0_mhz=f0, step_mhz=step, avg_db=A1, peak_db=A2, ctl_db=C1, floor_db=round(fl, 1), ctl_floor_db=round(fc, 1), external_excess_db=round(max(d) - st.median(d), 1), external_peak_mhz=round(f0 + step * d.index(max(d)), 3), clipped=sum(c for _, c, _ in A), lines=L)

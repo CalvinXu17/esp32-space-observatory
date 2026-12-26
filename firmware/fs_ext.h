@@ -4,11 +4,11 @@
  * Extension of ESP-SDR by Florian Euchner / ESPARGOS (https://github.com/ESPARGOS/esp-sdr, commit 3ab3b65b, GPL-3.0). ESP-SDR found the debug path
  * that hands the ADC samples to the CPU and provides the receiver, gain, filter, LO and serial code that this file calls. It does not work without it.
  *
- *   FSID                     chip, CPU MHz, gain range, tuned MHz, die temperature
- *   TEMP                     die temperature (LX6: uncalibrated ROM sensor)
+ *   FSID                     chip, CPU MHz, gain range, tuned MHz, die temperature; has_rf_switch=1: ANT works; iq_invert=1: samples are (I, -Q), on every chip, see README.md
+ *   TEMP                     die temperature in degrees Celsius (LX6: uncalibrated ROM sensor)
  *   TXAUDIT                  rx_only=1, PHY calibration tones at boot, and attempts blocked after boot
  *   PLLD                     RFPLL block 0x62 registers 0..17 and the LO divider, read only
- *   ANT <0|1|2>              XIAO ESP32-C6 only: 0 board antenna, 1 empty U.FL port, 2 switch released
+ *   ANT <0|1|2>              XIAO ESP32-C6: 0 board antenna, 1 empty U.FL port, 2 switch released. ESP32-S3 and ESP32 have no switch: 0 is accepted, 1 and 2 are refused
  *   TB count n rate fmt shift T_int T_frac phi0 W    timed snapshots
  *        rate 0|1|6 = 80|40|16 MS/s; fmt 4 (one byte, DC removed, x>>shift; shift 15 = automatic), 8 (two bytes, x>>shift), 10 (five bytes per two samples)
  *        snapshot i starts at the first CPU cycle t = k*T + ((phi0 + i*W) mod T) that can still be met; T in cycles, T_frac in 1/65536
@@ -18,6 +18,7 @@
 #pragma once
 #include <inttypes.h>
 #include <string.h>
+#include "sdkconfig.h"
 #include "esp_cpu.h"
 #include "esp_attr.h"
 #include "esp_rom_crc.h"
@@ -55,23 +56,33 @@ static void fs_guard(void) {
 }
 #else
 static const unsigned fs_tone_slots = 1;
-extern int __real_ram_start_tx_tone_step(int, int, int, int, int, int);
-int __wrap_ram_start_tx_tone_step(int a, int b, int c, int d, int e, int f) {
+#if CONFIG_IDF_TARGET_ESP32S3
+#define FS_REAL __real_start_tx_tone_step
+#define FS_WRAP __wrap_start_tx_tone_step
+#else
+#define FS_REAL __real_ram_start_tx_tone_step
+#define FS_WRAP __wrap_ram_start_tx_tone_step
+#endif
+extern int FS_REAL(int, int, int, int, int, int);
+int FS_WRAP(int a, int b, int c, int d, int e, int f) {
     if (fs_boot_done) { fs_tone_after = fs_tone_after + 1; return 0; }
     fs_tone_boot = fs_tone_boot + 1;
-    return __real_ram_start_tx_tone_step(a, b, c, d, e, f);
+    return FS_REAL(a, b, c, d, e, f);
 }
 static void fs_guard(void) { fs_boot_done = true; }
 #endif
 
 #if CONFIG_IDF_TARGET_ESP32C6
 /* Seeed XIAO ESP32-C6: GPIO3 low powers the RF switch, GPIO14 low selects the board antenna, high the U.FL port. */
+#define FS_SWITCH 1
 static void fs_antenna(unsigned mode) {
     gpio_config_t g = {.pin_bit_mask = 1ull << 3 | 1ull << 14, .mode = mode == 2 ? GPIO_MODE_DISABLE : GPIO_MODE_OUTPUT};
     gpio_set_level(3, 0);
     gpio_set_level(14, mode == 1);
     gpio_config(&g);
 }
+#else
+#define FS_SWITCH 0
 #endif
 
 /* ---- die temperature ---- */
@@ -125,6 +136,36 @@ static IRAM_ATTR bool fs_fire(unsigned n, unsigned rate, uint64_t at, uint64_t *
     DPORT_REG_WRITE(ADC_CTRL, (DPORT_REG_READ(ADC_CTRL) & ~ADC_ON_FORCE) | fs_adc);
     *t0 = c + (uint32_t)(c0 - (uint32_t)c);
     return done && (status & 0x7fff) == n;
+}
+#elif CONFIG_IDF_TARGET_ESP32S3
+#define FS_BUF IQ_BUFFER
+#define FS_RATE_BITS(r) ((r) == 0 ? 0u : (r) == 1 ? 1u << 15 : 1u << 16)
+static void fs_filter_on(void) { rx_filter_apply(); }
+static void fs_filter_off(void) { rx_filter_restore(); }
+static IRAM_ATTR bool fs_fire(unsigned n, unsigned rate, uint64_t at, uint64_t *t0, uint64_t *us, uint32_t *dur) {
+    const uint32_t ctrl = n | FS_RATE_BITS(rate);
+    const unsigned irq = portSET_INTERRUPT_MASK_FROM_ISR();
+    const uint32_t owner = REG_READ(SRAM_OWNER_REG);
+    REG_WRITE(0x60033d5c, 0);
+    REG_WRITE(0x60033d90, (1u << 6) | (2u << 12) | (3u << 18));
+    REG_WRITE(SRAM_OWNER_REG, (owner & ~15u) | 4u);
+    __asm__ volatile("memw" ::: "memory");
+    REG_WRITE(0x60033d5c, ctrl | (1u << 31));
+    *us = esp_timer_get_time();
+    uint64_t c;
+    while ((c = fs_now()) < at) {}
+    const uint32_t c0 = esp_cpu_get_cycle_count();
+    REG_WRITE(0x60033d5c, ctrl | (1u << 31) | (1u << 19));
+    REG_WRITE(0x60033d5c, ctrl | (1u << 31));
+    bool done = false;
+    while (!done && esp_cpu_get_cycle_count() - c0 < 3000u * FS_MHZ) done = REG_READ(0x60033d5c) & (1u << 18);
+    *dur = esp_cpu_get_cycle_count() - c0;
+    REG_WRITE(0x60033d5c, 0);
+    REG_WRITE(SRAM_OWNER_REG, owner);
+    __asm__ volatile("memw" ::: "memory");
+    portCLEAR_INTERRUPT_MASK_FROM_ISR(irq);
+    *t0 = c + (uint32_t)(c0 - (uint32_t)c);
+    return done;
 }
 #else
 /* What the CPU does while the 1 ms capture runs: 0 polls the dump engine over the peripheral bus, 1 counts cycles in RAM (no bus traffic),
@@ -278,6 +319,10 @@ static IRAM_ATTR uint32_t fs_pack(uint32_t *d, unsigned n, unsigned fmt, unsigne
  * PHY's one-second tracking, which returns the bus to work mode; tracking is off here, so do it explicitly. */
 static unsigned fs_pbus_work = 1;
 #endif
+#if CONFIG_IDF_TARGET_ESP32S3
+/* prepare_rx() reads the analog gain setting back and writes it again if it did not latch (rx_gain_verify.c). */
+static void fs_gain(void) {}
+#else
 static void fs_gain(void) {
 #if CONFIG_IDF_TARGET_ESP32
     const uint32_t reg = RX_GAIN; const int g = hardware_agc ? -1 : (int)gain_code;
@@ -291,6 +336,7 @@ static void fs_gain(void) {
     if (g >= 0) REG_WRITE(reg, REG_READ(reg) | 1u << 23);
     esp_rom_delay_us(20);
 }
+#endif
 
 static void fs_burst(unsigned count, unsigned n, unsigned rate, unsigned fmt, unsigned shift, uint64_t T, uint32_t phi0, uint32_t W) {
     static fs_hdr_t h;
@@ -350,7 +396,7 @@ static bool fs_command(const char *line) {
 #endif
         const uint32_t c = esp_cpu_get_cycle_count();
         const int64_t u = esp_timer_get_time();
-        snprintf(t, sizeof t, "FSID chip=%s cpu_mhz=%u gain_max=%u mhz=%u temp=%.1f uptime_us=%" PRId64 " cyc=%" PRIu32 " reset=%d\n", CONFIG_IDF_TARGET, FS_MHZ, gm, frequency_mhz, (double)fs_temp(), u, c, (int)esp_reset_reason());
+        snprintf(t, sizeof t, "FSID chip=%s cpu_mhz=%u gain_max=%u mhz=%u temp=%.1f uptime_us=%" PRId64 " cyc=%" PRIu32 " reset=%d has_rf_switch=%d iq_invert=1\n", CONFIG_IDF_TARGET, FS_MHZ, gm, frequency_mhz, (double)fs_temp(), u, c, (int)esp_reset_reason(), FS_SWITCH);
     } else if (!strcmp(line, "TEMP")) {
         snprintf(t, sizeof t, "TEMP %.1f\n", (double)fs_temp());
     } else if (!strcmp(line, "TXAUDIT")) {
@@ -360,17 +406,20 @@ static bool fs_command(const char *line) {
         for (unsigned i = 0; i < 18; i++) o += snprintf(t + o, sizeof t - o, "%02x", rx_lo_read(0x62, 1, i) & 255u);
         snprintf(t + o, sizeof t - o, " div=%02x\n", rx_lo_read(RX_LO_BLOCK, RX_LO_HOST, RX_LO_REG) & 255u);
 #if CONFIG_IDF_TARGET_ESP32C6
-    } else if (sscanf(line, "QUIET %u", &f[0]) == 1 && f[0] < 3) {
-        fs_quiet = f[0];
-        snprintf(t, sizeof t, "OK QUIET %u\n", f[0]);
     } else if (sscanf(line, "PBUS %u", &f[0]) == 1 && f[0] < 2) {
         fs_pbus_work = f[0];
         rx_ready = false;
         prepare_rx();
         snprintf(t, sizeof t, "OK PBUS %u\n", f[0]);
+    } else if (sscanf(line, "QUIET %u", &f[0]) == 1 && f[0] < 3) {
+        fs_quiet = f[0];
+        snprintf(t, sizeof t, "OK QUIET %u\n", f[0]);
     } else if (sscanf(line, "ANT %u", &f[0]) == 1 && f[0] < 3) {
         fs_antenna(f[0]);
         snprintf(t, sizeof t, "OK ANT %u\n", f[0]);
+#else
+    } else if (sscanf(line, "ANT %u", &f[0]) == 1) { /* one fixed antenna: nothing to select, and above all nothing to release as a control */
+        snprintf(t, sizeof t, f[0] ? "ERR no_rf_switch\n" : "OK ANT 0 no_rf_switch\n");
 #endif
     } else if (sscanf(line, "TB %u %u %u %u %u %u %u %u %u", &f[0], &f[1], &f[2], &f[3], &f[4], &f[5], &f[6], &f[7], &f[8]) == 9) {
         if (!f[0] || f[1] < 256 || f[1] > 16380 || (f[2] != 0 && f[2] != 1 && f[2] != 6) || (f[3] != 4 && f[3] != 8 && f[3] != 10) || (f[4] > 8 && f[4] != 15) || f[5] < 1000 || f[6] > 65535) {

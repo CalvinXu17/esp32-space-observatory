@@ -39,11 +39,11 @@ def station_key(folder):
 def summary(cfg, records, start, key, demo=False):
     """records: what the receiver emitted in the 10 minutes from start"""
     of = lambda t: [r for r in records if r.get("type") == t]; prec = cfg["SHARE_LOCATION_PRECISION"]; S = of("sat_detection"); named = sorted({r["sib1"]["enb_id"] for r in S if r.get("sib1")}); B = {r["band"]: r for r in of("band")}
-    hw = ["esp32-c6", "antenna-external" if cfg["ANTENNA"] else "antenna-ceramic"] + sorted({a.strip() for a in cfg["ADDONS"].split(",")} & set(schema.TAGS)) + (["demo"] if demo else [])
+    chip = next((r["chip"] for r in reversed(records) if r.get("chip")), "esp32c6"); hw = [chip[:5] + "-" * (len(chip) > 5) + chip[5:]] + (["antenna-external" if cfg["ANTENNA"] else "antenna-ceramic"] if chip == "esp32c6" else []) + sorted({a.strip() for a in cfg["ADDONS"].split(",")} & set(schema.TAGS)) + (["demo"] if demo else [])
     r = dict(schema=schema.SCHEMA, rx_only=True, station=dict(key=key, precision=prec, grid=schema.to_grid(cfg["LAT"], cfg["LON"], prec), hardware=list(dict.fromkeys(hw))),
              period={"from": datetime.datetime.fromtimestamp(start // PERIOD * PERIOD, datetime.UTC).strftime("%Y-%m-%dT%H:%MZ"), "minutes": 10},
              satellites=dict(dwells=min(1000, len(of("sat_dwell"))), cells=min(1000, len(S)), sib1=min(1000, sum(bool(q.get("sib1")) for q in S)), best_sigma=round(max((q["mib_sigma"] for q in S), default=0.0))),
-             bands=[dict(band=k, floor_db=round(b["floor_db"]), excess_db=round(b["external_excess_db"])) for k, b in sorted(B.items()) if k in schema.BANDS], cells=dict(lte=len({(c["fc_mhz"], c["pci"]) for c in of("cell") if c["tech"] == "LTE"}), nr=len({(c["fc_mhz"], c["pci"]) for c in of("cell") if c["tech"] == "5G NR"})))
+             bands=[dict(band=k, floor_db=round(b["floor_db"]), excess_db=round(b["external_excess_db"])) for k, b in sorted(B.items()) if k in schema.BANDS and b["control"]], cells=dict(lte=len({(c["fc_mhz"], c["pci"]) for c in of("cell") if c["tech"] == "LTE"}), nr=len({(c["fc_mhz"], c["pci"]) for c in of("cell") if c["tech"] == "5G NR"})))
     if cfg["STATION_NAME"]: r["station"]["name"] = cfg["STATION_NAME"]
     if prec == "grid": r["satellites"]["names"] = [("DEMOSAT-%d" if demo else "STARLINK-%d") % n for n in named[:64]]      # who is overhead narrows the place down to about a grid cell, so not with a coarser setting
     return schema.check(r)

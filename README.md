@@ -19,6 +19,8 @@ Open http://127.0.0.1:8080/. This needs Python 3.11 or newer and nothing else, o
 ## With a board
 You need a **Seeed XIAO ESP32-C6** (the antenna switch commands are made for it), a 2.4 GHz antenna with a U.FL plug, for example a flat sticker, a USB cable, and a window with a view of the sky.
 
+**Only have an ESP32-S3?** It works too, on any board with 4 MB of flash and native USB, with or without PSRAM, and needs no settings: the software sees which chip it is. It has no antenna switch, so its panoramas come without a control. The [comparison](firmware/README.md#esp32-s3) says what differs.
+
 | | Linux, Raspberry Pi OS | macOS |
 |---|---|---|
 | Tools | `sudo apt install gcc make python3-venv` | `xcode-select --install`, then `brew install gcc` |
@@ -28,6 +30,7 @@ You need a **Seeed XIAO ESP32-C6** (the antenna switch commands are made for it)
 
 1. **Flash** the firmware. Two ways, both in [`firmware/README.md`](firmware/README.md):
    - **Ready-made file, about 2 minutes, no ESP-IDF:** download [`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin) and write it to address **`0x0`**, in Chrome with [esptool-js](https://espressif.github.io/esptool-js/) or with `esptool --chip esp32c6 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`.
+   - **ESP32-S3:** the same two ways with [`esp32s3-space-observatory-rx-only-merged.bin`](firmware/README.md#flash-an-esp32-s3), also at address **`0x0`**.
    - **Build it yourself** with ESP-IDF.
 2. **Settings:** `cp .env.example .env`, then set `LAT`, `LON` and `SERIAL_PORT`. They stay on your computer.
 3. **Start:** `python3 observatory/server.py`, then open http://127.0.0.1:8080/
@@ -49,7 +52,7 @@ NETWORK_VIEW_URL=https://collector.example.org    # or only this line: show its 
 A report holds counts and a grid cell of 0.5 degrees, never your coordinates. How to run a collector, and exactly what is sent: [`collector/README.md`](collector/README.md).
 
 ### Good to know
-The first start measures the error of the board's crystal on an LTE tower, which takes a few minutes. If there is no LTE tower in reach, set `CLOCK_PPM`. The first satellite usually needs a few rounds of 40 s.
+The first start measures the error of the board's crystal on an LTE tower, which takes a few minutes. On an ESP32-S3 it searches three times as far, which can take a quarter of an hour. If there is no LTE tower in reach, set `CLOCK_PPM`. The first satellite usually needs a few rounds of 40 s.
 
 Tested on Linux, x86-64 and ARM. The macOS commands follow from the code but have not been run. The live software was tested end to end against a synthetic board; the programs it was made from ran for days on a real one.
 
@@ -72,11 +75,11 @@ Measured with one XIAO ESP32-C6 and a flat sticker antenna behind a window, no a
 | | Tuning, measured | Shown here | Not shown |
 |---|---|---|---|
 | **ESP32-C6** | 1777 to 2929 MHz | everything above | |
-| ESP32-S3 | 1831 to 2799 MHz | Wi-Fi frames from raw I/Q; energy of LTE | satellites. One try with satellite radio, away from a window, showed nothing |
+| ESP32-S3 | 1831 to 2799 MHz | Bluetooth LE packets with this firmware and software; Wi-Fi frames from raw I/Q; energy of LTE | satellites and towers. The only board tried stands on a desk indoors: 7 looks at 1992.5 MHz, 28 at tower frequencies and one try with satellite radio showed nothing |
 | ESP32 (LX6) | 1784 to 2910 MHz | Wi-Fi and Bluetooth; energy of LTE | satellites |
 | ESP32-C3 | not tested here; ESP-SDR lists 1850 to 2750 MHz | nothing | everything |
 
-This firmware builds for the C6; the patch also carries the ESP32. For the other chips use [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) itself.
+The firmware of this repository is ready to flash for the C6 and the [ESP32-S3](firmware/README.md#esp32-s3); the patch also carries the ESP32. For the other chips use [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) itself.
 
 ### What no antenna makes possible on the bare chip
 GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink internet at 11 GHz: outside, and it needs a dish. Continuous wide recording: USB is too slow. [`docs/OPTIONAL_HARDWARE.md`](docs/OPTIONAL_HARDWARE.md) says what an RTL-SDR, a Flipper Zero, a Raspberry Pi 5, a tablet, an amplifier or a printed reflector would add.
@@ -84,7 +87,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 ## What is in the box
 | Folder | | State |
 |---|---|---|
-| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit | builds, or [ready to flash](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.2.0); built and flashed on a real board on 26 December 2026 |
+| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit; for ESP32-C6 and ESP32-S3 | builds, or [ready to flash](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.2.0); built and flashed on a real board on 26 December 2026 |
 | [`decoders/`](decoders/README.md) | LTE, 5G NR (with TS 38.211 5.4 phase-restart fix), BLE, satellite radio in C11 and Python; 40 ms lock on SIB1; an integer-only receiver that fits on the chip | used on real signals; the on-chip one only offline |
 | [`observatory/`](observatory/) | live receiver, page with 3D sky, demo | works |
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |

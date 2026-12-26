@@ -1,4 +1,4 @@
-/* p3a_ext.h - RECEIVE-ONLY measurement commands for ESP32-C6 and ESP32 (LX6).
+/* p3a_ext.h - RECEIVE-ONLY measurement commands for ESP32-C6, ESP32-S3 and ESP32 (LX6).
  * Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only
  *
  * Extension of ESP-SDR by Florian Euchner / ESPARGOS (https://github.com/ESPARGOS/esp-sdr, commit 3ab3b65b, GPL-3.0). ESP-SDR found the debug path
@@ -82,6 +82,27 @@ static inline __attribute__((always_inline)) void p3_align(uint32_t at) {
     __asm__ volatile(".option push\n.option rvc\n1: csrr %0, 0x7e2\n sub %0, %2, %0\n li %1, 60\n bltu %1, %0, 1b\n la %1, 2f\n slli %0, %0, 1\n sub %1, %1, %0\n jr %1\n"
                      ".rept 64\n c.nop\n.endr\n2:\n.option pop\n" : "=&r"(a), "=&r"(b) : "r"(at));
 }
+#elif CONFIG_IDF_TARGET_ESP32S3
+#define P3_MHZ 240u
+#define P3_BUF ((volatile uint32_t *)IQ_BUFFER)
+#define P3_MEM ((uint8_t *)0x3fcb0000)       /* ring banks 0 and 1: internal SRAM, idle outside ring runs. PSRAM is not used, so boards without it work the same */
+#define P3_MEM_N 0x10000u
+#define P3_WORK ((uint8_t *)0x3fcc0000)
+#define P3_WORK_N 0x10000u
+#define p3_i2r rom_chip_i2c_readReg
+#define p3_i2w rom_chip_i2c_writeReg
+#define p3_temp fs_temp
+#define p3_tones_after fs_tone_after
+static void p3_pll(uint32_t khz) { set_rf_freq_offset(0, khz / 1000u, (int)(khz % 1000u)); }
+static void p3_ready(void) { prepare_rx(); fs_gain(); fs_filter_on(); }
+static void p3_unready(void) { fs_filter_off(); }
+static void p3_open(void) { p3_s[0] = REG_READ(SRAM_OWNER_REG); REG_WRITE(0x60033d5c, 0); REG_WRITE(0x60033d90, (1u << 6) | (2u << 12) | (3u << 18)); }
+static void p3_close(void) { REG_WRITE(0x60033d5c, 0); }
+#define P3_ARM(n, rate) const uint32_t ctrl = (n) | FS_RATE_BITS(rate); REG_WRITE(SRAM_OWNER_REG, (p3_s[0] & ~15u) | 4u); __asm__ volatile("memw" ::: "memory"); REG_WRITE(0x60033d5c, ctrl | (1u << 31))
+#define P3_GO() REG_WRITE(0x60033d5c, ctrl | (1u << 31) | (1u << 19))
+#define P3_GO2() REG_WRITE(0x60033d5c, ctrl | (1u << 31))
+#define P3_DONE() (REG_READ(0x60033d5c) & (1u << 18))
+#define P3_FREE() do { REG_WRITE(0x60033d5c, 0); REG_WRITE(SRAM_OWNER_REG, p3_s[0]); __asm__ volatile("memw" ::: "memory"); } while (0)
 #elif CONFIG_IDF_TARGET_ESP32
 #define P3_MHZ 240u
 #define P3_BUF ((volatile uint32_t *)samples)

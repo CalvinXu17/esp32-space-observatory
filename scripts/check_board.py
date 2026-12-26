@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """check_board.py [PORT]: does this board run the observatory firmware, and does it answer as it should?
 
-Sends a few questions over USB and prints PASS, WARN or FAIL for each. Default port: /dev/ttyACM0. Needs pyserial (an activated ESP-IDF has it).
-Receives and flashes nothing. The only thing it changes is the antenna switch, which it leaves on the board antenna (ANT 0), as after power-up.
+Knows the ESP32-C6 and the ESP32-S3. Sends a few questions over USB and prints PASS, WARN or FAIL for each. Default port: /dev/ttyACM0. Needs pyserial (an activated ESP-IDF has it).
+Receives and flashes nothing. The only thing it changes is the antenna switch of the C6 board, which it leaves on the board antenna (ANT 0), as after power-up.
 The output holds no serial number, hardware address or location. Exit code: 0 nothing failed, 1 something failed, 2 the port could not be opened.
 SPDX-License-Identifier: GPL-3.0-only"""
 import json, re, sys, time
 
 PIN = "3ab3b65b"            # the ESP-SDR commit the firmware is built from
-MAX_DIE_C = 53.0            # the observatory pauses at this temperature
+CHIPS = {"esp32c6": ("C6SDR", 53.0), "esp32s3": ("S3SDR", 68.0)}      # name in INFO, and the temperature at which the observatory pauses
 RESETS = {4: "a crash (panic)", 5: "the interrupt watchdog", 6: "the task watchdog", 7: "a watchdog", 9: "a brownout: try another cable or USB port"}
 
 
@@ -22,14 +22,14 @@ class Board:
         self.p = p; time.sleep(0.5); p.reset_input_buffer()
 
     def ask(self, cmd, want, timeout=2.0):
-        """the first reply line that starts with want or ERR; None if there is none"""
+        """the first reply line that starts with want (one text or several) or ERR; None if there is none"""
         self.p.reset_input_buffer(); self.p.write(cmd.encode() + b"\n"); buf = b""; end = time.time() + timeout
         while time.time() < end:
             buf += self.p.read(max(1, self.p.in_waiting))
             *lines, buf = buf.split(b"\n")
             for l in lines:
                 l = l.decode("latin1").strip()
-                if l.startswith((want, "ERR")): return l
+                if l.startswith((want if isinstance(want, tuple) else (want,)) + ("ERR",)): return l
         return None
 
 
@@ -42,11 +42,12 @@ def check(board):
     else:
         add("FAIL", "SYNC", "no answer. Replug the board and check that nothing else uses the port; otherwise flash again"); return out
     add("PASS", "SYNC", "the board answers")
-    r = board.ask("INFO", "C6SDR"); add("PASS" if r and r.startswith("C6SDR") else "FAIL", "INFO", r or "not an ESP32-C6 receiver, or no answer")
-    r = board.ask("FSID", "FSID")
+    info = board.ask("INFO", ("C6SDR", "S3SDR")); r = board.ask("FSID", "FSID")
     if not r or not r.startswith("FSID"):
         add("FAIL", "FSID", "%s. This is not the observatory firmware (plain ESP-SDR?)" % (r or "no answer")); return out
-    add("PASS" if "chip=esp32c6 " in r + " " else "FAIL", "FSID", r)
+    m = re.search(r"chip=(\w+)", r); chip = m[1] if m else "?"; name, hot = CHIPS.get(chip, ("?", 53.0)); switch = "has_rf_switch=0" not in r      # v1.2.0 and older, C6 only, does not mention its switch
+    add("PASS" if info and info.startswith(name) else "FAIL", "INFO", info or "not an ESP32-C6 or ESP32-S3 receiver, or no answer")
+    add("PASS" if chip in CHIPS else "FAIL", "FSID", r)
     m = re.search(r"reset=(\d+)", r)
     if m and int(m[1]) in RESETS: add("WARN", "last reset", "caused by " + RESETS[int(m[1])])
     r = board.ask("VERSION?", "VERSION")
@@ -63,10 +64,11 @@ def check(board):
     r = board.ask("TEMP", "TEMP"); m = re.fullmatch(r"TEMP (-?[\d.]+)", r or "")
     if not m: add("FAIL", "TEMP", r or "no answer")
     elif not -20 <= float(m[1]) <= 100: add("WARN", "TEMP", r + ": not believable, the sensor may not have started")
-    else: add("PASS" if float(m[1]) < MAX_DIE_C else "WARN", "TEMP", r + (" C" if float(m[1]) < MAX_DIE_C else " C: the observatory pauses at %.0f C" % MAX_DIE_C))
+    else: add("PASS" if float(m[1]) < hot else "WARN", "TEMP", r + (" C" if float(m[1]) < hot else " C: the observatory pauses at %.0f C" % hot))
     r = board.ask("P3ID 0", "P3ID"); add("PASS" if r and r.startswith("P3ID rx_only=1") else "FAIL", "P3ID", r or "no answer")
-    for a in (2, 1, 0):
-        r = board.ask("ANT %d" % a, "OK ANT"); add("PASS" if r == "OK ANT %d" % a else "FAIL", "ANT %d" % a, r or "no answer")
+    if switch:
+        for a in (2, 1, 0): r = board.ask("ANT %d" % a, "OK ANT"); add("PASS" if r == "OK ANT %d" % a else "FAIL", "ANT %d" % a, r or "no answer")
+    else: r = board.ask("ANT 2", "OK ANT"); add("PASS" if r == "ERR no_rf_switch" else "FAIL", "no switch", (r or "no answer") + " (right: this board has one fixed antenna, and says so)")
     audit("TXAUDIT again")
     return out
 

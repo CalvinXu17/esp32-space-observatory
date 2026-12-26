@@ -1,5 +1,5 @@
 diff --git a/main/CMakeLists.txt b/main/CMakeLists.txt
-index bb82010..70b2bb1 100644
+index bb82010..da072d2 100644
 --- a/main/CMakeLists.txt
 +++ b/main/CMakeLists.txt
 @@ -17,8 +17,8 @@ if(IDF_TARGET STREQUAL "esp32s31")
@@ -17,18 +17,20 @@ index bb82010..70b2bb1 100644
  if(IDF_TARGET STREQUAL "esp32s3" OR IDF_TARGET STREQUAL "esp32c3")
      list(APPEND sources "common/rx_gain_verify.c")
  endif()
-+if(IDF_TARGET STREQUAL "esp32c6")
++if(IDF_TARGET STREQUAL "esp32c6" OR IDF_TARGET STREQUAL "esp32s3")
 +    list(APPEND dependencies esp_driver_tsens)
 +endif()
  if(IDF_TARGET STREQUAL "esp32s3")
      list(APPEND sources "common/ring_capture.c" "${target_dir}/s3_fft_rnd.S" "${target_dir}/s3_unpack.S" "${target_dir}/s3_core1.S" "${target_dir}/s3_firdot.S")
      # SPEC-mode FFT; pinned submodule, the component manager stays disabled.
-@@ -105,6 +108,10 @@ else()
+@@ -105,6 +108,12 @@ else()
      target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=chip_v7_set_chan_ana")
  endif()
  
 +if(IDF_TARGET STREQUAL "esp32c6")
 +    target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=ram_start_tx_tone_step")
++elseif(IDF_TARGET STREQUAL "esp32s3")
++    target_link_options(${COMPONENT_LIB} INTERFACE "-Wl,--wrap=start_tx_tone_step")
 +endif()
 +
  include("common/rx_calibration_link.cmake")
@@ -257,6 +259,138 @@ index 42547bc..37225ef 100644
 +    fs_guard();
      burst_serial_serve(command);
  }
+diff --git a/main/targets/esp32s3/receiver.c b/main/targets/esp32s3/receiver.c
+index 6b042aa..f8de501 100644
+--- a/main/targets/esp32s3/receiver.c
++++ b/main/targets/esp32s3/receiver.c
+@@ -1,9 +1,11 @@
+-/* ESP32-S3 burst SDR over native USB Serial/JTAG and UART0. */
++/* Modified 2026-12 by Keven Crick for esp32-space-observatory: started without the Wi-Fi driver, tones refused after boot, timed-burst and panorama commands added.
++ * Original: ESP-SDR, Florian Euchner / ESPARGOS, commit 3ab3b65b, GPL-3.0. */
++/* ESP32-S3 burst SDR over native USB Serial/JTAG. */
+ #include <inttypes.h>
+ #include <stdbool.h>
+ #include <stdio.h>
+ #include <string.h>
+-#include "driver/usb_serial_jtag.h"
++#include "hal/usb_serial_jtag_ll.h"
+ #include "esp_cpu.h"
+ #include "esp_event.h"
+ #include "esp_heap_caps.h"
+@@ -11,7 +13,7 @@
+ #include "esp_phy_cert_test.h"
+ #include "esp_rom_crc.h"
+ #include "esp_timer.h"
+-#include "esp_wifi.h"
++#include "rx_phy_start.h"
+ #include "freertos/FreeRTOS.h"
+ #include "freertos/task.h"
+ #include "heap_memory_layout.h"
+@@ -20,7 +22,6 @@
+ 
+ #include "burst_parse.h"
+ #include "burst_serial.h"
+-#include "burst_gpio.h"
+ #include "burst_version.h"
+ #include "rx_recalibration.h"
+ #include "rx_tuning.h"
+@@ -114,17 +115,6 @@ static void prepare_rx(void) {
+         if (gain_mode == GAIN_MANUAL) gain_applied = rx_gain_verified_check(gain_code);
+         return;
+     }
+-    if (rx_prep == 1) {
+-        esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
+-        force_rx_gain(1, 55, 0);
+-        rx_ready = true;
+-        return;
+-    }
+-    if (rx_prep == 2) {
+-        esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE);
+-        rx_ready = true;
+-        return;
+-    }
+     s3_tune(frequency_mhz);
+     phy_stop_tx_tone(1);
+     phy_pbus_workmode();
+@@ -134,7 +124,7 @@ static void prepare_rx(void) {
+     rx_lo_select(rx_lo_plan(frequency_mhz).alternate);
+     esp_rom_delay_us(3000);
+     gain_apply();
+-    rx_ready = true;
++    rx_ready = true, radio_rx_on();
+ }
+ /* Changing gain needs no channel/PBUS reconfiguration. That setup releases
+  * forced gain and briefly selects the PHY's default gain. */
+@@ -251,6 +241,8 @@ static void ring_send_capture(const ring_result_t *r, unsigned rate) {
+     }
+ }
+ static bool ring_command(const char *line) {
++    /* The second core is started by the first command that needs it: until then it stays off and the chip cooler. */
++    if (!strncmp(line, "DUAL", 4) || !strncmp(line, "SPEC", 4) || !strncmp(line, "RING", 4) || !strncmp(line, "IQS ", 4)) ring_capture_init();
+     unsigned ms, rate, stride, upf, mode, units, nfft, sflag = 0, n;
+     char extra;
+     int k;
+@@ -452,9 +444,13 @@ static bool ring_command(const char *line) {
+ #define BURST_MAX_RATE 6
+ #include "burst_commands.h"
+ 
++#include "fs_ext.h"
++#include "p3a_ext.h"
++
+ static void handle_command(char *line) {
+     if (burst_version_command(line)) return;
+-    if (burst_gpio_command(line)) return;
++    if (fs_command(line)) return;
++    if (p3_command(line)) return;
+ #ifdef FILTER_REGISTER_PROBE
+     if (filter_probe_command(line)) return;
+ #endif
+@@ -469,7 +465,7 @@ static void handle_command(char *line) {
+     unsigned rate __attribute__((unused)); /* only the diagnostic probes use it */
+     char extra;
+     if (!strcmp(line, "CAPS")) {
+-        reply("CAPS VERSION GPIO UARTBAUD RXLIMITS SERIALLEASE "
++        reply("CAPS VERSION UARTBAUD RXLIMITS SERIALLEASE "
+ #if CONFIG_ESP_SDR_UART_ENABLED
+               "DUALSERIAL "
+ #endif
+@@ -511,6 +507,10 @@ static void handle_command(char *line) {
+ }
+ 
+ void app_main(void) {
++    /* INT_ENA of the USB Serial/JTAG block survives resets: an earlier image's enables would storm. */
++    usb_serial_jtag_ll_disable_intr_mask(0xffffffffu);
++    usb_serial_jtag_ll_clr_intsts_mask(0xffffffffu);
++    fs_temp_init();
+     esp_log_level_set("*", ESP_LOG_NONE);
+     esp_err_t e = nvs_flash_init();
+     if (e == ESP_ERR_NVS_NO_FREE_PAGES || e == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+@@ -518,23 +518,11 @@ void app_main(void) {
+         e = nvs_flash_init();
+     }
+     ESP_ERROR_CHECK(e);
+-    usb_serial_jtag_driver_config_t usb = {.tx_buffer_size = 8192, .rx_buffer_size = 8192};
+-    ESP_ERROR_CHECK(usb_serial_jtag_driver_install(&usb));
+     ESP_ERROR_CHECK(esp_event_loop_create_default());
+-    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+-    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+-    ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
+-    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_NULL));
+-    ESP_ERROR_CHECK(esp_wifi_start());
+-    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
+-    ESP_ERROR_CHECK(esp_wifi_set_promiscuous(true));
+-    ESP_ERROR_CHECK(esp_wifi_set_channel(1, WIFI_SECOND_CHAN_NONE));
++    radio_start();
+     prepare_rx();
+     esp_log_level_set("*", ESP_LOG_NONE);
+-    /* USB may be unplugged when the host uses the UART bridge. */
+-    (void)usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(100));
+-    ESP_ERROR_CHECK(usb_serial_jtag_driver_uninstall());
+     burst_serial_init();
+-    ring_capture_init();
++    fs_guard();
+     burst_serial_serve(handle_command);
+ }
 diff --git a/sdkconfig.defaults.esp32 b/sdkconfig.defaults.esp32
 index 54ae75b..2131dd1 100644
 --- a/sdkconfig.defaults.esp32
@@ -305,6 +439,28 @@ index 9ceba0d..76e5d47 100644
  # CONFIG_ESP_INT_WDT is not set
  # CONFIG_ESP_TASK_WDT_EN is not set
  CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
++
++# SAFETY: with this option off, IDF disables the USB pads at boot.
++CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y
++# No background PHY tracking: nothing retunes or calibrates between commands.
++CONFIG_ESP_PHY_DISABLE_PLL_TRACK=y
+diff --git a/sdkconfig.defaults.esp32s3 b/sdkconfig.defaults.esp32s3
+index 9d8f7b0..4a37c3b 100644
+--- a/sdkconfig.defaults.esp32s3
++++ b/sdkconfig.defaults.esp32s3
+@@ -1,5 +1,5 @@
+ CONFIG_IDF_TARGET="esp32s3"
+-CONFIG_ESPTOOLPY_FLASHSIZE_2MB=y
++CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+ CONFIG_ESP_PHY_ENABLE_CERT_TEST=y
+ CONFIG_ESP_PHY_DEBUG=y
+ CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+@@ -25,4 +25,9 @@ CONFIG_FREERTOS_UNICORE=y
+ # The ring banks take 128 KiB more SRAM; frame RX buffers are unused here.
+ CONFIG_ESP_WIFI_STATIC_RX_BUFFER_NUM=4
+ 
+-CONFIG_ESP_SDR_UART_BAUD=2000000
++# CONFIG_ESP_SDR_UART_ENABLED is not set
 +
 +# SAFETY: with this option off, IDF disables the USB pads at boot.
 +CONFIG_USJ_ENABLE_USB_SERIAL_JTAG=y

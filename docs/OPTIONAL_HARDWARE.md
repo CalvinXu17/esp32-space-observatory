@@ -1,6 +1,6 @@
 # Optional external hardware
 
-The observatory needs one ESP32-C6. Everything on this page is an extra. **Each section is optional and each needs external hardware**; nothing here is required, and nothing here makes the C6 itself hear more than its tuning range, 1.78 to 2.93 GHz.
+The observatory needs one ESP32-C6 (or, with less, an ESP32-S3). Everything on this page is an extra. **Each section is optional and each needs external hardware**; nothing here is required, and nothing here makes the C6 itself hear more than its tuning range, 1.78 to 2.93 GHz.
 
 How add-ons plug in: any program that prints JSON lines can feed the page.
 ```bash

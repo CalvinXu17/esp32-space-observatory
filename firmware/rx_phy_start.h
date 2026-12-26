@@ -9,6 +9,8 @@ extern void esp_wifi_power_domain_on(void);
 extern void chip_v7_set_chan(unsigned, unsigned);
 #if CONFIG_IDF_TARGET_ESP32C6
 #define RADIO_FE 0x600a0910u
+#elif CONFIG_IDF_TARGET_ESP32S3
+#define RADIO_FE 0x60006110u
 #elif CONFIG_IDF_TARGET_ESP32
 #define RADIO_FE 0x600060a0u
 #endif

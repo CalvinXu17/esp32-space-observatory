@@ -1,13 +1,14 @@
-"""receiver.py: the live receiver. Talks to an ESP32-C6 with the firmware of this repository, records, runs the decoders and hands records to a store.
+"""receiver.py: the live receiver. Talks to an ESP32-C6 or ESP32-S3 with the firmware of this repository, records, runs the decoders and hands records to a store.
 
 One round, about 40 s: temperature and transmit audit; 16 s on 1992.5 MHz for satellites (4 s blind, then one snapshot every 40 ms exactly on SIB1 of the best cell);
-panoramas of 2.4 GHz and three other bands, each with the antenna and with the antenna switch released; one 6 s look for LTE and 5G cells; 3 s of Bluetooth LE advertising.
+panoramas of 2.4 GHz and three other bands, each with the antenna and with the antenna switch released (a board without a switch has no such control, see decoders/bands.py); one 6 s look for LTE and 5G cells; 3 s of Bluetooth LE advertising.
 Receive only: the firmware has no command that transmits, and this program stops for good if its audit counters ever move.
 Needs pyserial and the compiled decoders (make -C decoders). Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
 import datetime, json, os, pathlib, re, struct, subprocess, sys, threading, time, zlib
 DEC = pathlib.Path(__file__).resolve().parent.parent / "decoders"; sys.path.insert(0, str(DEC))
 import bands, rrc, sched_sib1, sib1_check                                # noqa: E402
 HDR = struct.Struct("<IIQQIIHHBBBBhhII"); MAGIC = struct.pack("<I", 0x31425346)
+MAX_DIE_C = dict(esp32c6=53.0, esp32s3=68.0)                               # the S3 runs at 240 MHz and is warmer from the start (about 55 C on a desk); its firmware ends a recording at 73
 FRAMES, BLIND, LOCKED = 450, 110, 280; TB = [16380, 6, 4, 15]            # samples, 16 MS/s, 4 bit, automatic scale
 SEARCH = [*range(1936, 1990, 12), *range(2116, 2180, 12), 2355, *range(2502, 2684, 12)]; BLE = ((37, 2404), (38, 2428), (39, 2478))
 
@@ -16,14 +17,20 @@ def utc(t=None): return datetime.datetime.fromtimestamp(time.time() if t is None
 def log(*a): print(utc()[11:19], *a, flush=True)
 
 
+def at_160_mhz(b, mhz):
+    """a snapshot whose start time and duration were counted at another CPU clock, counted at 160 MHz (to 6 ns, a tenth of a sample)"""
+    h = list(HDR.unpack_from(b)); h[2], h[4] = (h[2] * 160 + mhz // 2) // mhz, h[4] * 160 // mhz; b = HDR.pack(*h) + b[HDR.size:-4]; return b + struct.pack("<I", zlib.crc32(b))
+
+
 class Audit(Exception): "the firmware reported a transmit attempt, or is not the receive-only firmware"
 
 
 class Orders:
     """what the page may ask for: which band to look at. Nothing else exists, in particular nothing that transmits"""
-    BANDS = ("auto", "1992.5", *bands.BANDS); HOLD = 600
+    HOLD = 600
 
-    def __init__(s): s.band, s.t, s.paused = "auto", 0.0, False
+    def __init__(s): s.band, s.t, s.paused, s.BANDS = "auto", 0.0, False, ("auto", "1992.5", *bands.BANDS)
+    def board(s, chip): s.BANDS = ("auto", "1992.5", *bands.heard_by(chip)); s.band = s.band if s.band in s.BANDS else "auto"
     def focus(s, band):
         if band not in s.BANDS: raise ValueError("band: one of " + ", ".join(s.BANDS))
         s.band, s.t = band, time.time()
@@ -33,15 +40,22 @@ class Orders:
 class Board:
     def __init__(s, port):
         import serial                                                     # only the live receiver needs it
-        p = serial.Serial(); p.port, p.baudrate, p.timeout, p.rts = port, 921600, 0.2, False; p.open()
+        p = serial.Serial(); p.port, p.baudrate, p.timeout, p.rts, p.exclusive = port, 921600, 0.2, False, True; p.open()      # exclusive: two programs on one port would take each other's bytes
         try: p.dtr = False
         except OSError: pass                                              # a pseudo terminal has no such line
         s.p, s.buf = p, bytearray(); time.sleep(0.3); p.reset_input_buffer()
         for _ in range(5):
             n = b"SYNC %d" % (int(time.time() * 1000) % 10 ** 9); p.write(b"\n" + n + b"\n"); e = time.time() + 1.5; b = b""
             while time.time() < e and n not in b: b += p.read(max(1, p.in_waiting))
-            if n in b: time.sleep(0.05); p.reset_input_buffer(); return
+            if n in b: time.sleep(0.05); p.reset_input_buffer(); return s.identify()
         p.close(); raise TimeoutError("no answer on %s: is the firmware of this repository on the board?" % port)
+
+    def identify(s):
+        """which chip, how fast its cycle counter runs, and whether it has an antenna switch. Firmware v1.2.0 and older does not say, and is only for the C6, which has one"""
+        s.fsid = s.cmd("FSID"); d = dict(re.findall(r"(\w+)=(\S+)", s.fsid)); s.chip, s.mhz = d.get("chip", "?"), int(d.get("cpu_mhz", 160)); s.switch = d.get("has_rf_switch", str(int(s.chip == "esp32c6"))) == "1"
+
+    def antenna(s, n):
+        if s.switch: s.cmd("ANT %d" % n)
 
     def line(s, timeout=20.0):
         e = time.time() + timeout
@@ -65,8 +79,8 @@ class Board:
         return dict(rx_only=True, boot_cal_tones=int(m[1]), after_boot_blocked=int(m[2]))
 
     def burst(s, f, frames, timing=(800000, 0, 0, 197920)):
-        """timed snapshots into file f; returns how many arrived whole"""
-        s.p.write(("TB " + " ".join(map(str, [frames] + TB + list(timing))) + "\n").encode()); good = 0; last = time.time()
+        """timed snapshots into file f; returns how many arrived whole. Times, here and in the file, are in cycles of 160 MHz whatever the chip: the decoders know nothing else"""
+        T = ((timing[0] << 16) + timing[1]) * s.mhz // 160; s.p.write(("TB " + " ".join(map(str, [frames] + TB + [T >> 16, T & 65535] + [t * s.mhz // 160 for t in timing[2:]])) + "\n").encode()); good = 0; last = time.time()
         while True:
             d = s.p.read(4096); now = time.time()
             if d: s.buf += d; last = now
@@ -79,7 +93,7 @@ class Board:
                     if len(s.buf) < n: break
                     b = bytes(s.buf[:n])
                     if zlib.crc32(b[:-4]) != struct.unpack("<I", b[-4:])[0]: del s.buf[:4]; continue
-                    del s.buf[:n]; f.write(b"F" + struct.pack("<Id", n + 8, now) + b); good += 1; continue
+                    del s.buf[:n]; b = b if s.mhz == 160 else at_160_mhz(b, s.mhz); f.write(b"F" + struct.pack("<Id", n + 8, now) + b); good += 1; continue
                 i, j = s.buf.find(MAGIC), s.buf.find(b"\nTBEND "); e = -1 if good else s.buf.find(b"ERR ")
                 if e >= 0 and b"\n" in s.buf[e:]: raise RuntimeError(s.line())
                 if j >= 0 and (i < 0 or j < i):
@@ -123,7 +137,8 @@ class Receiver:
     def health(s, state, what=None, **k): s.emit(dict(type="health", ts_utc=utc(), state=state, what=what, port=s.cfg["SERIAL_PORT"], clock_ppm=s.ppm, **k))
 
     def record(s, name, frames, lo, bw=14, gain=75):
-        for c in ("ANT %d" % s.cfg["ANTENNA"], "BANDWIDTH %d" % bw, "FREQ 2437", "GAIN MANUAL %d" % gain, "FREQ %d" % lo): s.b.cmd(c)
+        s.b.antenna(s.cfg["ANTENNA"])
+        for c in ("BANDWIDTH %d" % bw, "FREQ 2437", "GAIN MANUAL %d" % gain, "FREQ %d" % lo): s.b.cmd(c)
         p, t = s.dir / name, time.time()
         with open(os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f: n = s.b.burst(f, frames)
         if n < 0.8 * frames: raise RuntimeError("short capture, %d of %d" % (n, frames))
@@ -131,14 +146,15 @@ class Receiver:
 
     def release(s):
         """antenna switch as after power-up, port closed: another program may have the board"""
-        if s.b: s.b.cmd("ANT 0"); s.b.p.close(); s.b = None
+        if s.b: s.b.antenna(0); s.b.p.close(); s.b = None
 
     def calibrate(s):
-        """the crystal may be off by 10 ppm, 20 kHz up here, and the satellite search covers 6 kHz. An LTE tower is an excellent clock: try every error until its MIB decodes"""
+        """the crystal may be off by 10 ppm, 20 kHz up here, and the satellite search covers 6 kHz. An LTE tower is an excellent clock: try every error until its MIB decodes. One ESP32-S3 board was 26 to 30 ppm off, so other chips are searched to 40"""
+        far = 12 if s.b.chip == "esp32c6" else 40
         for lo in SEARCH:
             if s.stop.is_set() or s.orders.paused: return
             s.health("calibrating", "crystal error, LTE towers near %d MHz" % lo); p, _ = s.record("scan.bin", 60, lo); scan = lambda q: tool("c6_band_det", "lte", p, lo, q)
-            z, q0 = max((scan(q)["pss_top"][0][1], q) for q in range(-12, 13, 4))      # synchronisation signal alone: tolerant, fast
+            z, q0 = max((scan(q)["pss_top"][0][1], q) for q in range(-far, far + 1, 4))      # synchronisation signal alone: tolerant, fast
             if z < 10: continue
             C = [c for q in range(q0 - 4, q0 + 5) for c in scan(q)["cells"] if c["tier"] == "MIB"]
             if C: c = max(C, key=lambda c: c["mib_sigma"]); s.ppm = c["clock_ppm"]; s.homes.append(lo); (s.dir / "clock.json").write_text(json.dumps(dict(ppm=s.ppm, measured_utc=utc(), mib_sigma=c["mib_sigma"]))); log("crystal error %.1f ppm" % s.ppm); return
@@ -163,7 +179,7 @@ class Receiver:
         log("satellites:", mode, hits or "", [(c["pci"], c["mib_sigma"], bool(c["sib1_hex"])) for c in D["cells"]])
 
     def survey(s):
-        warm = lambda: s.stop.is_set() or s.orders.paused or s.b.temp() >= s.cfg["MAX_DIE_C"] - 1; slow = [k for k in bands.BANDS if k != "2400-2484"]; pin = s.orders.now(); todo = ["2400-2484"] + slow[s.k % 2::2]
+        warm = lambda: s.stop.is_set() or s.orders.paused or s.b.temp() >= s.hot - 1; slow = [k for k in bands.heard_by(s.b.chip) if k != "2400-2484"]; pin = s.orders.now(); todo = ["2400-2484"] + slow[s.k % 2::2]
         if pin == "1992.5": return
         if pin in bands.BANDS: todo = [pin] + [k for k in todo if k != pin][:2]
         for key in todo:
@@ -191,9 +207,9 @@ class Receiver:
         while not s.stop.is_set() and (rounds is None or s.k < rounds):
             try:
                 if s.orders.paused: s.release(); s.health("paused", "serial port released"); s.stop.wait(2); continue
-                if s.b is None: s.b = Board(s.cfg["SERIAL_PORT"]); s.b.audit(); log("connected:", s.b.cmd("FSID"))
-                s.vital = dict(die_temp_c=s.b.temp(), tx_audit=s.b.audit())
-                if s.vital["die_temp_c"] >= s.cfg["MAX_DIE_C"]: s.health("cooling", **s.vital); s.stop.wait(35); continue
+                if s.b is None: s.b = Board(s.cfg["SERIAL_PORT"]); s.b.audit(); s.orders.board(s.b.chip); s.hardware = dict(chip=s.b.chip, antenna_switch=s.b.switch); s.hot = float(s.cfg["MAX_DIE_C"] or MAX_DIE_C.get(s.b.chip, 53.0)); log("connected:", s.b.fsid)
+                s.vital = dict(die_temp_c=s.b.temp(), tx_audit=s.b.audit(), **s.hardware)
+                if s.vital["die_temp_c"] >= s.hot: s.health("cooling", **s.vital); s.stop.wait(35); continue
                 if s.ppm is None: s.calibrate(); continue
                 s.satellites(); s.survey(); s.health("idle", die_temp_c=s.b.temp(), tx_audit=s.b.audit()); s.stop.wait(1 if rounds else 3)
             except Audit as e: s.health("stopped", "transmit audit failed: %s" % e); log("STOP:", e); raise SystemExit(7)

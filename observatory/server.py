@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""server.py [--demo] [--host ADDRESS] [--port N]: the observatory in one command. Receives with an ESP32-C6 and shows it on http://127.0.0.1:8080/
+"""server.py [--demo] [--host ADDRESS] [--port N]: the observatory in one command. Receives with an ESP32-C6 or ESP32-S3 and shows it on http://127.0.0.1:8080/
 
 --demo needs no hardware, no compiler, no NumPy and no network: it replays the records that the live receiver made from synthetic signals (samples/demo_feed.jsonl) under an invented sky.
 The page can ask for a band and pause. There is no request that transmits, because there is nothing behind this server that could.
@@ -51,7 +51,7 @@ class Sky(threading.Thread):
         S = s.store.state(); H = {}
         for r in S["sat_detection"]:
             if r.get("sib1") and now - when(r["ts_utc"]) < 600: H[("DEMOSAT-%d" if s.demo else "STARLINK-%d") % r["sib1"]["enb_id"]] = dict(tier="decoded", utc=r["ts_utc"], note="SIB1 decoded, CRC passed, cell %d" % r["pci"])
-        b = S["bands"].get("2320-2345"); return H, [q["excess_db"] for q in (b or {}).get("carriers", ()) if q["excess_db"] >= .6 and now - when(b["ts_utc"]) < 900]
+        b = S["bands"].get("2320-2345"); return H, [q["excess_db"] for q in (b or {}).get("carriers", ()) if b["control"] and q["excess_db"] >= .6 and now - when(b["ts_utc"]) < 900]
 
     def look(s, now):
         up = []

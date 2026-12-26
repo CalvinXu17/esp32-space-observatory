@@ -31,7 +31,7 @@ Stationary geostationary carriers paired with the board's RF-switch-released har
 | Quiet band floor (`ANT 1`) | `71.13 dB` | `71.00 dB` | `-0.13 dB` | — |
 | **Switch-released control (`ANT 2`)** | `68.10 dB` | `68.06 dB` | **`-0.05 dB`** | flat control |
 
-Both `2335.3` and `2342.2 MHz` sit right at the theoretical `~3 dB` (`2x`) constructive limit of a flat-plane reflector, while the internal `ANT 2` hardware control stayed flat within `0.05 dB`.
+The internal `ANT 2` hardware control stayed flat within `0.05 dB` across the entire 2.6-hour soak (for reference, an ideal short dipole over an infinite flat reflector reaches up to ~`+4.8 dB` at `45 mm`, `2335 MHz`, `45°` off-normal, and `+3 dB` is only the hemisphere average).
 
 ### 2. Room-side noise floor shielding (`1.9–2.7 GHz`)
 Because the mesh sits between the sticker and the room, indoor wideband noise and spurs dropped while `ANT 2` hardware controls stayed within `±0.10 dB`:

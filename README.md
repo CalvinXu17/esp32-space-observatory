@@ -75,7 +75,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 
 ## 45 mm window mesh reflector (measured)
 Adding a flat sheet of stainless-steel 12-mesh (`280 x 400 mm`, printable 2-plate PETG frame in [`hardware/reflector/`](hardware/reflector/README.md)) `45 mm` behind the sticker on the room side acts as a quarter-wave flat reflector (`d = λ / (4 cos θ)`) and room-noise shield. Over a 2.6-hour live soak (`113` sweeps / `224` Starlink dwells vs. `52` / `104` pre-install; `ANT 2` switch-released control flat at `-0.05 dB`):
-- **Stationary GEO satellite radio (`2.33 GHz`):** **`+3.51 dB`** (`2335.3 MHz`), **`+3.03 dB`** (`2342.2 MHz`), **`+1.95 dB`** (`2330.2 MHz`) — hitting the theoretical `2x` flat-reflector limit.
+- **Stationary GEO satellite radio (`2.33 GHz`):** **`+3.51 dB`** (`2335.3 MHz`), **`+3.03 dB`** (`2342.2 MHz`), **`+1.95 dB`** (`2330.2 MHz`).
 - **Room-side EMI shielding:** ambient floor dropped **`-0.8` to `-2.8 dB`** across `1.9–2.7 GHz` (`+3.40 dB` AWS external excess).
 - **Starlink Direct to Cell (`1992.5 MHz`):** detections/dwell rose **`+25.5%`** (`2.59 → 3.25`) and `SIB1` decodes/dwell rose **`+27.6%`** (`1.99 → 2.54`). Full table and safety notes: [`docs/window-reflector.md`](docs/window-reflector.md).
 

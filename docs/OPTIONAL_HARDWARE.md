@@ -15,7 +15,7 @@ ADDONS=NAME python3 observatory/server.py                   # or ADDONS in .env,
 | **Raspberry Pi 5 over SDIO** | 2 MS/s without gaps instead of 1 ms every 36 ms | USB of the C6 is too slow | written and simulated, **not yet run on hardware** |
 | **Android or Linux tablet** | FM radio, GNSS, Wi-Fi survey with its own chips | different receivers | interface ready |
 | **LNA with filter** | weaker cells and satellites | the noise figure and the missing input filter of the C6 | not measured here |
-| **Mesh reflector** | +2.0 to +3.5 dB on 2.33 GHz GEO, -0.8 to -2.8 dB room floor, +25% Starlink detections/dwell | sticker antenna radiates both ways | printed & measured ([results](window-reflector.md)) |
+| **Mesh reflector** | +1.7 to +2.8 dB on 2.33 GHz GEO, -1.2 to -1.8 dB room floor, +9 to +14% Starlink per-dwell (uncontrolled time of day) | sticker antenna radiates both ways | printed & measured ([results](window-reflector.md)) |
 | **External SDR and dish** | broadcast and satellite TV, Ku band, deep space | range, bandwidth, link budget | not part of this project |
 
 ## RTL-SDR

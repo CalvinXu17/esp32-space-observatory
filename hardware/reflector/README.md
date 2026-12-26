@@ -1,6 +1,6 @@
 # Mesh reflector, fixed 45 mm
 
-**Optional external hardware required:** 3D printer, stainless-steel mesh. **Status: printed, assembled, and measured live** (`+1.95` to `+3.51 dB` on 2.33 GHz GEO satellite radio, `-0.8` to `-2.8 dB` room floor, `+25.5%` Starlink detections/dwell; full 2.6-hour before/after table in [`docs/window-reflector.md`](../../docs/window-reflector.md)).
+**Optional external hardware required:** 3D printer, stainless-steel mesh. **Status: printed, assembled, and measured live** (`+1.69` to `+2.83 dB` on 2.33 GHz GEO satellite radio, `-1.2` to `-1.8 dB` room floor, `+9%` to `+14%` Starlink per-dwell metrics across different hours of the day; full 13 h 45 min before/after table in [`docs/window-reflector.md`](../../docs/window-reflector.md)).
 
 One piece of stainless-steel wire mesh (openings of 3 mm or less, 1/50 of the wavelength), 280 x 400 mm open area, held 45 mm behind an antenna sticker on a window. Behind means on the room side: it should reflect the sky back into the sticker and shield it from the room. Only two feet touch the glass.
 

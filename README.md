@@ -71,13 +71,13 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |
 | [`collector/`](collector/README.md) | optional: many stations on one map. **Off by default** | works, tested locally |
 | [`sdio-sdr/`](sdio-sdr/README.md) | 2 MS/s without gaps into a Raspberry Pi 5, with Linux driver | **experimental:** simulated, never run on wires |
-| [`hardware/reflector/`](hardware/reflector/README.md) | printable 45 mm flat mesh reflector | **printed & measured:** +2.0 to +3.5 dB on 2.33 GHz GEO, -0.8 to -2.8 dB room floor ([results](docs/window-reflector.md)) |
+| [`hardware/reflector/`](hardware/reflector/README.md) | printable 45 mm flat mesh reflector | **printed & measured:** +1.7 to +2.8 dB on 2.33 GHz GEO, -1.2 to -1.8 dB room floor ([results](docs/window-reflector.md)) |
 
 ## 45 mm window mesh reflector (measured)
-Adding a flat sheet of stainless-steel 12-mesh (`280 x 400 mm`, printable 2-plate PETG frame in [`hardware/reflector/`](hardware/reflector/README.md)) `45 mm` behind the sticker on the room side acts as a quarter-wave flat reflector (`d = λ / (4 cos θ)`) and room-noise shield. Over a 2.6-hour live soak (`113` sweeps / `224` Starlink dwells vs. `52` / `104` pre-install; `ANT 2` switch-released control flat at `-0.05 dB`):
-- **Stationary GEO satellite radio (`2.33 GHz`):** **`+3.51 dB`** (`2335.3 MHz`), **`+3.03 dB`** (`2342.2 MHz`), **`+1.95 dB`** (`2330.2 MHz`).
-- **Room-side EMI shielding:** ambient floor dropped **`-0.8` to `-2.8 dB`** across `1.9–2.7 GHz` (`+3.40 dB` AWS external excess).
-- **Starlink Direct to Cell (`1992.5 MHz`):** detections/dwell rose **`+25.5%`** (`2.59 → 3.25`) and `SIB1` decodes/dwell rose **`+27.6%`** (`1.99 → 2.54`). Full table and safety notes: [`docs/window-reflector.md`](docs/window-reflector.md).
+Adding a flat sheet of stainless-steel 12-mesh (`280 x 400 mm`, printable 2-plate PETG frame in [`hardware/reflector/`](hardware/reflector/README.md)) `45 mm` behind the sticker on the room side acts as a quarter-wave flat reflector (`d = λ / (4 cos θ)`) and room-noise shield. Over a 13 h 45 min live run (`541` sweeps / `1,187` Starlink dwells vs. 11 h 10 min pre-install `331` / `666`; `ANT 2` switch-released control flat at `+0.17 dB`):
+- **Stationary GEO satellite radio (`2.33 GHz`):** **`+2.83 dB`** (`2335.3 MHz`), **`+1.69 dB`** (`2342.2 MHz`), **`+1.85 dB`** (`2330.2 MHz`).
+- **Room-side EMI shielding:** ambient floor dropped **`-1.2` to `-1.8 dB`** across `1.9–2.7 GHz` (`+3.20 dB` AWS external excess).
+- **Starlink Direct to Cell (`1992.5 MHz`):** `+12%` detections/dwell (`2.75 ± 0.07 → 3.07 ± 0.06`), `+9%` `SIB1`/dwell (`2.18 ± 0.06 → 2.38 ± 0.05`), and `+14%` blind `SIB1`/dwell (`1.61 ± 0.06 → 1.84 ± 0.05`); hours of the day differed between windows, so not all of this can be credited to the reflector. Full table and safety notes: [`docs/window-reflector.md`](docs/window-reflector.md).
 
 ## Your location is in your data
 A receiver log says where it was recorded: area codes and cell numbers directly, Doppler and time through the program in `positioning/`. So all recordings here are synthetic, the page listens only on your own computer, and nothing is sent anywhere unless you name a collector. Even then only counts and a grid cell of 0.5 degrees leave. Do not publish your `data/` folder.

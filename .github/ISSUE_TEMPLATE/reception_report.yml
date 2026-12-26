@@ -1,0 +1,64 @@
+name: Reception report
+description: What your board heard, or did not. Reports from other places, boards and antennas help most.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A report of nothing heard is useful, too. **Please leave out coordinates, cell numbers, area codes and raw recordings**: they show where you live ([why](https://github.com/Keven-Crick/esp32-space-observatory/blob/main/docs/POSITIONING.md)). A country or a large region is enough.
+  - type: input
+    id: board
+    attributes:
+      label: Chip and board
+      placeholder: ESP32-C6, Seeed XIAO
+    validations:
+      required: true
+  - type: input
+    id: antenna
+    attributes:
+      label: Antenna
+      description: Type, and anything added to it, such as an amplifier or a reflector.
+      placeholder: 2.4 GHz flat sticker on the U.FL connector
+    validations:
+      required: true
+  - type: dropdown
+    id: place
+    attributes:
+      label: Where the antenna was
+      options:
+        - Indoors, at a window
+        - Indoors, away from a window
+        - Outdoors
+    validations:
+      required: true
+  - type: input
+    id: sky
+    attributes:
+      label: View of the sky
+      placeholder: Faces south, open above 30 degrees
+  - type: checkboxes
+    id: decoded
+    attributes:
+      label: What was decoded
+      options:
+        - label: Direct to Cell, MIB
+        - label: Direct to Cell, SIB1 (satellite named)
+        - label: LTE tower
+        - label: 5G NR tower
+        - label: Satellite radio, 2.33 GHz
+        - label: Bluetooth LE
+        - label: Nothing
+  - type: input
+    id: time
+    attributes:
+      label: How long it ran
+      placeholder: 2 hours, about 180 rounds
+  - type: textarea
+    id: levels
+    attributes:
+      label: Band levels, and the control
+      description: The level of each band with the antenna and with the antenna switch released (ANT 2). A claim needs a control.
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+      description: Say what you measured, what you calculated and what is a guess.

@@ -83,7 +83,7 @@ def spigot(plane, k, length, root=1.0):
     """plane: origin on the bed at the shoulder, x = sideways, y = up from the bed, z = the way it points"""
     s = prism(plane, section(k, .4), -root, length)
     H, W = height(k), half_w(k); low = min(lead, k[1]+.2)
-    wedge = lambda pts: extrude(Plane(origin=plane.origin-plane.x_dir*50, x_dir=plane.z_dir, z_dir=plane.x_dir) * face(pts), 100, dir=tuple(plane.x_dir))
+    wedge = lambda pts: extrude(Plane(origin=plane.origin+plane.x_dir*50, x_dir=plane.z_dir, z_dir=-plane.x_dir) * face(pts), 100, dir=tuple(-plane.x_dir))
     s -= wedge([(length-lead, H), (length+1, H-lead-1), (length+1, H+1), (length-lead, H+1)])
     s -= wedge([(length-low, 0), (length-low, -1), (length+1, -1), (length+1, low+1)])
     side = Plane(origin=plane.origin-plane.y_dir*5, x_dir=plane.z_dir, z_dir=plane.y_dir)     # y of this plane = +-sideways

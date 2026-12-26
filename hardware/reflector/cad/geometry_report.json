@@ -23,7 +23,7 @@
    "non_manifold_edges": 0,
    "bodies": 1,
    "consistent": true,
-   "cm3": 76.639,
+   "cm3": 76.634,
    "size_mm": [
     244.0,
     44.5,
@@ -40,14 +40,14 @@
    "non_manifold_edges": 0,
    "bodies": 1,
    "consistent": true,
-   "cm3": 15.256,
+   "cm3": 15.247,
    "size_mm": [
     181.7,
     18.0,
     5.8
    ],
    "z_min": 0.0,
-   "widest_bridge_mm": 1.0
+   "widest_bridge_mm": 0.0
   }
  },
  "stl B2_bar_left": {
@@ -57,7 +57,7 @@
    "non_manifold_edges": 0,
    "bodies": 1,
    "consistent": true,
-   "cm3": 13.802,
+   "cm3": 13.797,
    "size_mm": [
     157.7,
     18.0,

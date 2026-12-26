@@ -17,42 +17,47 @@ $$d = \frac{\lambda}{4 \cos \theta}$$
 
 The frame prints at `44.5 mm` foot-to-mesh ledge; adding `1.0 mm` double-sided mounting tape minus ~`0.5 mm` sticker thickness puts the mesh right at **`45.0 mm`**, placing the constructive peak near `44°` off-normal at `2.33 GHz` and `~34°` at `1.99 GHz`.
 
-## Live before-vs-after measurements (2.6 h soak)
-Measured over the air on a single XIAO ESP32-C6 + 3M FPC sticker behind a standard glass window (receive only, no LNA). Baseline: 70 minutes immediately before installation (`52` sweeps per band, `104` Starlink dwells). Post-install: 2.6 hours hands-off after installation (`113` sweeps per band, `224` Starlink dwells).
+## Live before-vs-after measurements (13 h 45 min active run)
+Measured over the air on a single XIAO ESP32-C6 + 3M FPC sticker behind a standard glass window (receive only, no LNA). Both windows use the same schedule-aware `40 ms` receiver mode:
+- **Without reflector (baseline):** 11 h 10 min window (`666` dwells, `331` sweeps per band).
+- **With 45 mm reflector:** 13 h 45 min active run (`1,187` dwells, `541` sweeps per band), until afternoon sunlight drove the board past its `53 °C` automatic thermal pause threshold.
 
 ### 1. Stationary GEO satellite radio (`2320–2345 MHz` — zero orbital motion)
-Stationary geostationary carriers paired with the board's RF-switch-released hardware control (`ANT 2`) give a clean A/B check without pass-geometry drift:
+Stationary geostationary carriers paired with the board's RF-switch-released hardware control (`ANT 2`) provide a direct A/B check without pass-geometry drift:
 
-| Carrier / Control | Before (median, `n = 52`) | After (median, `n = 113`) | Change | Power factor |
+| Carrier / Control | Without (median, `n = 331`) | With (median, `n = 541`) | Change | Power factor |
 |---|---:|---:|---:|---:|
-| GEO TDM carrier, `2335.3 MHz` | `+3.74 dB` | **`+7.24 dB`** | **`+3.51 dB`** | `2.24x` |
-| GEO TDM carrier, `2342.2 MHz` | `+2.03 dB` | **`+5.06 dB`** | **`+3.03 dB`** | `2.01x` |
-| GEO TDM carrier, `2330.2 MHz` | `+6.72 dB` | **`+8.67 dB`** | **`+1.95 dB`** | `1.57x` |
-| Quiet band floor (`ANT 1`) | `71.13 dB` | `71.00 dB` | `-0.13 dB` | — |
-| **Switch-released control (`ANT 2`)** | `68.10 dB` | `68.06 dB` | **`-0.05 dB`** | flat control |
+| GEO TDM carrier, `2335.3 MHz` | `+4.63 dB` | **`+7.45 dB`** | **`+2.83 dB`** | `1.92x` |
+| GEO TDM carrier, `2342.2 MHz` | `+2.74 dB` | **`+4.43 dB`** | **`+1.69 dB`** | `1.48x` |
+| GEO TDM carrier, `2330.2 MHz` | `+6.96 dB` | **`+8.81 dB`** | **`+1.85 dB`** | `1.53x` |
+| Quiet band floor (`ANT 1`) | `70.72 dB` | `70.74 dB` | `+0.02 dB` | — |
+| **Switch-released control (`ANT 2`)** | `68.03 dB` | `68.20 dB` | **`+0.17 dB`** | flat control |
 
-The internal `ANT 2` hardware control stayed flat within `0.05 dB` across the entire 2.6-hour soak (for reference, an ideal short dipole over an infinite flat reflector reaches up to ~`+4.8 dB` at `45 mm`, `2335 MHz`, `45°` off-normal, and `+3 dB` is only the hemisphere average).
+The internal `ANT 2` hardware control stayed flat within `0.17 dB` across the entire 13 h 45 min run (for reference, an ideal short dipole over an infinite flat reflector reaches up to ~`+4.8 dB` at `45 mm`, `2335 MHz`, `45°` off-normal, and `+3 dB` is only the hemisphere average).
 
-### 2. Room-side noise floor shielding (`1.9–2.7 GHz`)
-Because the mesh sits between the sticker and the room, indoor wideband noise and spurs dropped while `ANT 2` hardware controls stayed within `±0.10 dB`:
+### 2. Room-side noise floor shielding (`1.9–5.8 GHz`)
+Because the mesh sits between the sticker and the room, indoor wideband noise dropped across bands while `ANT 2` hardware controls stayed near flat:
 
 | Band | Ambient floor change (`ANT 1`) | External excess change | `ANT 2` control change |
 |---|---:|---:|---:|
-| `1930–1990 MHz` (PCS) | `-0.80 dB` | `+0.10 dB` | `-0.10 dB` |
-| `2110–2180 MHz` (AWS) | **`-1.30 dB`** | **`+3.40 dB`** | `+0.00 dB` |
-| `2200–2290 MHz` (S-band) | **`-2.80 dB`** | `+3.75 dB` | `-0.10 dB` |
-| `2496–2690 MHz` (Band 41) | **`-1.30 dB`** | `+0.25 dB` | `+0.00 dB` |
+| `1930–1990 MHz` (PCS) | **`-1.20 dB`** | `+0.00 dB` | `-0.10 dB` |
+| `2110–2180 MHz` (AWS) | **`-1.20 dB`** | **`+3.20 dB`** | `+0.00 dB` |
+| `2200–2290 MHz` (S-band) | **`-1.80 dB`** | `+1.90 dB` | `-0.10 dB` |
+| `2496–2690 MHz` (Band 41) | **`-1.40 dB`** | `+0.60 dB` | `-0.10 dB` |
 
-### 3. Starlink Direct to Cell (`1992.5 MHz` LEO)
-| Metric | Before (`104` dwells) | After (`224` dwells) | Change |
+### 3. Starlink Direct to Cell (`1992.5 MHz` LEO, schedule-aware dwells)
+| Per dwell | Without (`666` dwells) | With (`1,187` dwells) | Change |
 |---|---:|---:|---:|
-| Median carrier excess | `+1.45 dB` | **`+1.76 dB`** | `+0.31 dB` |
-| Cell detections / dwell | `2.59` | **`3.25`** | **`+25.5%`** |
-| `SIB1` decodes / dwell | `1.99` | **`2.54`** | **`+27.6%`** |
-| Median `MIB` σ | `18.3` | **`20.1`** | `+9.8%` |
+| Cell detections | `2.75 ± 0.07` | **`3.07 ± 0.06`** | **`+12%`** |
+| `SIB1` decodes | `2.18 ± 0.06` | **`2.38 ± 0.05`** | **`+9%`** |
+| Blind 4 s `SIB1` (`locked_40ms`, `597` vs `1,106`) | `1.61 ± 0.06` | **`1.84 ± 0.05`** | **`+14%`** |
+| Median carrier excess | `+1.05 dB` | **`+1.31 dB`** | `+0.26 dB` |
+
+**Time-of-day caveat:** The without-reflector and with-reflector windows cover different hours of the day, and LEO satellite traffic swings from hour to hour, so even this `+9%` to `+14%` Starlink increase cannot all be credited to the reflector. (An earlier v1.1.0 note compared against only the 70 minutes immediately before installation, which happened to be the weakest pre-install stretch and overstated the Starlink gain as `+25.5%` / `+27.6%`.)
 
 ## Limits and safety
-- **One window, one 2.6-hour soak.** LEO Starlink pass statistics include constellation geometry variation; the stationary GEO carriers (`+1.95` to `+3.51 dB`) and flat `ANT 2` control (`-0.05 dB`) are the primary proof of reflector gain.
+- **One window, one 13 h 45 min active run.** The stationary GEO carriers (`+1.69` to `+2.83 dB`) and flat `ANT 2` control (`+0.17 dB`) are the primary proof of reflector gain.
+- **Sun & heat:** A board taped to a sun-facing window behind an enclosed frame can exceed `53 °C` (up to `~69 °C` measured in direct afternoon sun), triggering the scanner's automatic thermal pause. Shade the board or mount it away from direct afternoon sunlight if you want continuous daytime operation.
 - **No solar focus risk:** a flat mesh sheet does not focus sunlight (unlike a parabolic dish).
 - **Cut wire safety:** cut stainless-steel wire mesh is razor sharp — wear gloves and eye protection when cutting and clamping it into the edge-guard trim strips, and keep wire clippings away from powered electronics.
 - **Interior mounting only:** mount strictly on the inside of the glass, well clear of any exterior overhead power lines.

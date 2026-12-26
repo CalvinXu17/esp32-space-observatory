@@ -8,6 +8,9 @@ private_words*
 /collector.sqlite3*
 *.sigmf-*
 *.c6s
+# local tools
+.venv
+.vscode
 # builds
 build/
 __pycache__/
@@ -18,8 +21,6 @@ __pycache__/
 *.mod*
 *.elf
 .*.cmd
-.venv
-.vscode
 Module.symvers
 modules.order
 sdkconfig

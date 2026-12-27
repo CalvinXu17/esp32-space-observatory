@@ -29,10 +29,24 @@ You need a **Seeed XIAO ESP32-C6** (the antenna switch commands are made for it)
 | Port | `/dev/ttyACM0`; once: `sudo usermod -aG dialout $USER`, log in again | `/dev/cu.usbmodem...` |
 
 1. **Flash** the firmware. Two ways, both in [`firmware/README.md`](firmware/README.md):
-   - **Ready-made file, about 2 minutes, no ESP-IDF:** download [`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin) and write it to address **`0x0`**, in Chrome with [esptool-js](https://espressif.github.io/esptool-js/) or with `esptool --chip esp32c6 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`.
+   - **Ready-made file, about 2 minutes, no ESP-IDF:** download [`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin) and write it to address **`0x0`**, in Chrome with [esptool-js](https://espressif.github.io/esptool-js/) or on the command line:
+     - in a normal terminal, after `python3 -m pip install esptool`: `esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`
+     - in a terminal with ESP-IDF loaded, where the short command may not be found: `python3 -m esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`
    - **ESP32-S3:** the same two ways with [`esp32s3-space-observatory-rx-only-merged.bin`](firmware/README.md#flash-an-esp32-s3), also at address **`0x0`**.
    - **Build it yourself** with ESP-IDF.
-2. **Settings:** `cp .env.example .env`, then set `LAT`, `LON` and `SERIAL_PORT`. They stay on your computer.
+2. **Create your settings file.** A fresh clone does not have one, so do this once for every clone, in the top folder of the repository:
+   ```bash
+   cp .env.example .env
+   ```
+   **Then open `.env` in a text editor and set these lines.** Copying alone is not enough: the example says `0.0` for the place.
+   | Line | Set it to |
+   |---|---|
+   | `LAT`, `LON` | where the antenna is, in degrees. South and west are negative. The centre of your town is good enough |
+   | `ALT_KM` | height above sea level in **kilo**metres, so 150 m is `0.15`. Matters little |
+   | `SERIAL_PORT` | the port of the board, from the table above |
+   | `ANTENNA` | XIAO ESP32-C6: `1` for the U.FL connector, `0` for the small antenna on the board |
+
+   Edit `.env`, not `.env.example`: git ignores the first and would publish the second. The settings are read when the server starts, so start it again after a change. If it prints `LAT and LON are not set (.env)`, the file is missing or still has the zeros. The receiver works even so, but the sky view is drawn for the wrong place.
 3. **Start:** `python3 observatory/server.py`, then open http://127.0.0.1:8080/
 
 ### Headless: open the page from another computer

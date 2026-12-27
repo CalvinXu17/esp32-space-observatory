@@ -25,12 +25,22 @@ For the **Seeed XIAO ESP32-C6**; for an ESP32-S3 the file and the command are [b
 3. **Change Flash Address from `0x1000`, which the page fills in, to `0x0`.** Choose the file. Press **Program**.
 4. When it is done, press **Disconnect**, unplug the board and plug it in again.
 
-**Or on the command line:**
+**Or on the command line.** `esptool` can be called in two ways. They do the same thing, so pick the one that fits your terminal, and run it in the folder with the downloaded file. Put your own port in place of `/dev/ttyACM0`.
+
+**In a normal terminal,** without ESP-IDF. Install `esptool` once, in a virtual environment such as the `.venv` of the main README:
 ```bash
-python3 -m pip install esptool          # in a virtual environment, for example the .venv of the main README
+python3 -m pip install esptool
 esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin
 ```
-(esptool 4 and older spell it `write_flash`.) If the board does not answer, hold BOOT, tap RESET, release BOOT, and try again.
+
+**In a terminal with ESP-IDF loaded** (option B, step 2). `esptool` is already installed there, but the short command may not be found, so call it through Python:
+```bash
+python3 -m esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin
+```
+
+Not sure which one you have? The second form works in both, as long as `esptool` is installed. `esptool` 4 and older spell the command `write_flash`, and call the short form `esptool.py`.
+
+If the board does not answer, hold BOOT, tap RESET, release BOOT, and try again.
 
 Then run the two checks of [step 5](#5-check-the-board-optional), or go straight to [With a board](../README.md#with-a-board).
 
@@ -165,7 +175,7 @@ Antenna switch: board antenna (ANT 0), as after power-up.
 Your numbers depend on what is on the air near you. One clear band is enough for a PASS. The summary also names frequencies, which can hint at the networks near you, so look it over before you post it.
 
 ### 6. Start the observatory
-Follow [With a board](../README.md#with-a-board) in the main README, from the table of tools on.
+Follow [With a board](../README.md#with-a-board) in the main README, from the table of tools on. **It includes one step that is easy to miss:** create `.env` with `cp .env.example .env`, and set `LAT` and `LON` in it.
 
 ### If something goes wrong
 | You see | Try |
@@ -177,6 +187,9 @@ Follow [With a board](../README.md#with-a-board) in the main README, from the ta
 | Permission denied on the port | Linux: `sudo usermod -aG dialout $USER`, then log out and in again |
 | The port is busy | something else uses it: `server.py`, a browser page, a serial monitor |
 | `no answer on /dev/ttyACM0` from `server.py`, although flashing went well | the file went to the wrong address, or only one of three was flashed: use the merged file at `0x0`, [option A](#option-a-ready-made-file-2-minutes-no-esp-idf). Then unplug the board and plug it in again |
+| `esptool` is not found | in a terminal with ESP-IDF loaded, write `python3 -m esptool`. In a normal one, activate your virtual environment, or install it: `python3 -m pip install esptool` |
+| `check_board.py` gets no answer right after you plugged in the board | close other programs and browser pages that use the port, plug the board in again, and check once more before you flash |
+| `LAT and LON are not set (.env)` | [create your settings file](../README.md#with-a-board), step 2 |
 | The board does not answer while flashing | hold BOOT, tap RESET, release BOOT, then flash again |
 | `module 'schema' has no attribute 'to_grid'` | fixed in v1.2.0: update this repository |
 | `build/esp-sdr was made with another version of the patch` | delete the folder `build/esp-sdr` and build again |
@@ -185,7 +198,7 @@ Follow [With a board](../README.md#with-a-board) in the main README, from the ta
 ### Tested
 - The build of the release: `esp_sdr.bin` 258,560 bytes, 0 errors, 0 warnings; audited, not flashed at that time. The same code with one command more (see below) ran for days.
 - 26 December 2026: this patch, built on Linux as above, audited, and flashed twice on one XIAO ESP32-C6 without the BOOT button. All replies were right after the flash and after a cold start, with 54 and 55 calibration tones at boot and 0 blocked after it.
-- The ready-made file of v1.2.0 (option A): built the same way at the pinned ESP-IDF commit, `esp_sdr.bin` again 258,560 bytes, transmit audit passed, and byte for byte the three files at their addresses. This very file has not been on a board yet, so reports are welcome.
+- The ready-made file of v1.2.0 (option A): built the same way at the pinned ESP-IDF commit, `esp_sdr.bin` again 258,560 bytes, transmit audit passed, and byte for byte the three files at their addresses. The same file is in v1.3.0. Written to `0x0` of one XIAO ESP32-C6 on 26 December 2026: `check_board.py` 11 passed, 0 failed, with 55 calibration tones at boot and 0 blocked. In 12 minutes of `observatory/server.py`, 8 of 10 looks heard Direct to Cell, with 7 SIB1, and the MIB of LTE towers came in on three frequencies.
 - **ESP32-S3,** 26 December 2026: `esp32s3-space-observatory-rx-only-merged.bin`, 323,920 bytes, built at the pinned ESP-IDF commit without errors or warnings, audited, and written to address `0x0` of one real board. `check_board.py`: 9 passed, 0 failed; 45 and 46 calibration tones at boot, 0 blocked after it. All commands answered, also `SPEC`, `RING` and `IQS`. `observatory/server.py` ran five rounds without an error, indoors: 24 Bluetooth LE packets, no satellite, no tower, and none claimed. Its crystal was about 30 ppm off, three times what is usual for the C6, which is why the first start searches further on an S3.
 - The antenna on the U.FL connector, on the C6 board of the first two points: at the frequency where it stood out most, the level was 13 dB (2.4 GHz), 25 dB (1.9 GHz) and 27 dB (2.1 GHz) higher than with the switch released.
 - `observatory/server.py` on that board, first 8 minutes: Bluetooth LE packets, the MIB of an LTE tower, and Direct to Cell signals in 6 of 10 looks, one of them with SIB1.
@@ -199,7 +212,14 @@ Any board with an ESP32-S3, 4 MB of flash or more, and a USB socket that leads t
 The file is `esp32s3-space-observatory-rx-only-merged.bin`, on the [release page](https://github.com/Keven-Crick/esp32-space-observatory/releases) or made by `firmware/build.sh esp32s3`. **The address is `0x0`**, like on the C6. Flashing replaces what was on the board.
 
 - **In the browser,** Chrome or Edge: as in [option A](#option-a-ready-made-file-2-minutes-no-esp-idf), with this file. Remember to change the address to `0x0`.
-- **On the command line:** `esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-rx-only-merged.bin`
+- **On the command line, in a normal terminal,** with `esptool` installed as in option A:
+  ```bash
+  esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-rx-only-merged.bin
+  ```
+- **On the command line, in a terminal with ESP-IDF loaded:**
+  ```bash
+  python3 -m esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-rx-only-merged.bin
+  ```
 
 Many S3 boards have **two USB sockets. Use the one marked `USB`,** not `UART` or `COM`: this firmware answers on the chip's own USB (`USB JTAG/serial debug unit`) only. If the board does not answer the flash tool, hold BOOT, tap RESET, release BOOT. Afterwards unplug it, plug it in again, and run `python3 scripts/check_board.py`. `antenna_check.py` needs an antenna switch and says so.
 

@@ -1,8 +1,12 @@
 # ESP32 Space Observatory
 
-**[ListenToSpace.com](https://listentospace.com/)** shows predicted satellite passes and offers firmware downloads and a browser flasher. The release images ran on real boards; this site’s WebSerial write has not yet been tried on physical hardware. See the [firmware guide](firmware/README.md) for the tested command-line path. Founded by Keven Crick ([@keven_ink](https://x.com/keven_ink)). Public station contributions are not yet open.
+**[ListenToSpace.com](https://listentospace.com/)** shows predicted passes at real-time speed. No receiver is needed for My Sky Cone. The separate **Founding Receiver · Keven Crick** view shows opt-in, rounded receive-only band measurements with UTC freshness. Predictions are not reception, and public community contributions are not open.
 
-**A $6 ESP32-C6 and a sticker antenna on a window decode satellites.** This repository has the firmware extension, the decoders, a 3D page to watch it, and a demo that needs no hardware at all.
+An ESP32-C6 and a window antenna received and decoded Starlink Direct to Cell broadcasts in the US. This repository contains the receive-only firmware extension, decoders and observatory.
+
+[![Watch the ListenToSpace launch clip: the International Space Station over Earth](docs/media/ListenToSpace-launch-poster.png)](https://raw.githubusercontent.com/Keven-Crick/esp32-space-observatory/main/docs/media/ListenToSpace-launch.mp4)
+
+[Watch the launch clip (25 seconds, no audio)](https://raw.githubusercontent.com/Keven-Crick/esp32-space-observatory/main/docs/media/ListenToSpace-launch.mp4) · [Firmware and checksums](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.4.0) · [Self-hosted collector](collector/README.md)
 
 ![The page in demo mode](docs/demo.png)
 *Demo mode. Every signal and satellite in this picture is synthetic.*
@@ -19,37 +23,63 @@ python3 observatory/server.py --demo
 Open http://127.0.0.1:8080/. This needs Python 3.11 or newer and nothing else, on Linux, macOS or a Raspberry Pi. The decoders run on synthetic recordings, too: see [`decoders/`](decoders/README.md).
 
 ## With a board
-You need a **Seeed XIAO ESP32-C6** (the antenna switch commands are made for it), a 2.4 GHz antenna with a U.FL plug, for example a flat sticker, a USB cable, and a window with a view of the sky.
 
-**Only have an ESP32-S3?** It works too, on any board with 4 MB of flash and native USB, with or without PSRAM, and needs no settings: the software sees which chip it is. It has no antenna switch, so its panoramas come without a control. The [comparison](firmware/README.md#esp32-s3) says what differs.
+### 1. Match your board to its merged firmware
+
+Read the model printed on the board. The two images are different;
+**flash one matching merged file at `0x0`**, not `esp_sdr.bin` by itself.
+
+| Board you have | Exact download (v1.4.0 release) | Hardware evidence |
+|---|---|---|
+| **Seeed XIAO ESP32-C6** | [`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin) | The release image passed all board checks on a XIAO C6 and decoded Starlink SIB1 ([independent report #5](https://github.com/Keven-Crick/esp32-space-observatory/issues/5)). |
+| **ESP32-S3 with native USB** | [`esp32s3-space-observatory-v1.3.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/esp32s3-space-observatory-v1.3.0-rx-only-merged.bin) | One native-USB board with 8 MB PSRAM passed the board checks and decoded BLE. No live LTE or satellite decode was observed in that indoor test. |
+
+These are unchanged from the earlier releases. Verify with [FIRMWARE-SHA256SUMS.txt](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/FIRMWARE-SHA256SUMS.txt).
+
+### 2. Plug in, find the port, then flash
+
+- Use a USB **data** cable. If your S3 has two sockets, use the native **USB** socket, not the one marked UART or COM. Close serial monitors and browser serial connections first.
+- Look for the port that appears when you plug in: typically `/dev/ttyACM0` on Linux or `/dev/cu.usbmodem…` on macOS. Use that port in the examples below. If the flasher cannot connect, hold **BOOT**, tap **RESET**, then release **BOOT** and try again.
+- Flashing overwrites existing firmware. The command-line route uses `esptool` (in a Python virtual environment). The example is for C6; for S3 replace both `esp32c6` and the file name with the S3 pair above.
+
+```bash
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install esptool pyserial
+python3 -m esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin
+```
+
+Run that command where you saved the file, or use its full path. The browser flasher on ListenToSpace checks the file and chip, but its physical write path is unverified; the CLI is the tested route. The [firmware guide](firmware/README.md) covers older esptool versions, browser options, build-from-source, and the individual image offsets.
+
+### 3. Confirm it runs before troubleshooting the antenna
+
+Unplug/replug, then from this repository (with the Python environment active):
+
+```bash
+python3 scripts/check_board.py /dev/ttyACM0
+```
+
+Success is a responding board with the matching chip and a receive-only audit (`rx_only=1`, `after_boot_blocked=0`). If the port did not appear, try another data cable or USB socket. If the tool flashed but the board does not answer, check you used the merged file at `0x0`, then replug and verify the port. An S3 reporting no antenna switch is expected. For a XIAO C6, use the [receive-only antenna check](firmware/README.md#5-check-the-board-optional) to compare its antenna and released-switch control before changing an antenna or adding gain.
+
+### 4. Run the observatory
 
 | | Linux, Raspberry Pi OS | macOS |
 |---|---|---|
 | Tools | `sudo apt install gcc make python3-venv` | `xcode-select --install`, then `brew install gcc` |
 | Decoders | `make -C decoders` | `make -C decoders CC=gcc-15 NATIVE=-mcpu=native` |
 | Python | `python3 -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt` | the same |
-| Port | `/dev/ttyACM0`; once: `sudo usermod -aG dialout $USER`, log in again | `/dev/cu.usbmodem...` |
+| USB permission | If needed: `sudo usermod -aG dialout $USER`, then log out and back in | use your `/dev/cu.usbmodem…` port |
 
-1. **Flash** the firmware. Two ways, both in [`firmware/README.md`](firmware/README.md):
-   - **Ready-made file, about 2 minutes, no ESP-IDF:** download [`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin) and write it to address **`0x0`**, in Chrome with [esptool-js](https://espressif.github.io/esptool-js/) or on the command line:
-     - in a normal terminal, after `python3 -m pip install esptool`: `esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`
-     - in a terminal with ESP-IDF loaded, where the short command may not be found: `python3 -m esptool --chip esp32c6 --port /dev/ttyACM0 write-flash 0x0 esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`
-   - **ESP32-S3:** the same two ways with [`esp32s3-space-observatory-rx-only-merged.bin`](firmware/README.md#flash-an-esp32-s3), also at address **`0x0`**.
-   - **Build it yourself** with ESP-IDF.
-2. **Create your settings file.** A fresh clone does not have one, so do this once for every clone, in the top folder of the repository:
-   ```bash
-   cp .env.example .env
-   ```
-   **Then open `.env` in a text editor and set these lines.** Copying alone is not enough: the example says `0.0` for the place.
-   | Line | Set it to |
-   |---|---|
-   | `LAT`, `LON` | where the antenna is, in degrees. South and west are negative. The centre of your town is good enough |
-   | `ALT_KM` | height above sea level in **kilo**metres, so 150 m is `0.15`. Matters little |
-   | `SERIAL_PORT` | the port of the board, from the table above |
-   | `ANTENNA` | XIAO ESP32-C6: `1` for the U.FL connector, `0` for the small antenna on the board |
+```bash
+cp .env.example .env
+```
 
-   Edit `.env`, not `.env.example`: git ignores the first and would publish the second. The settings are read when the server starts, so start it again after a change. If it prints `LAT and LON are not set (.env)`, the file is missing or still has the zeros. The receiver works even so, but the sky view is drawn for the wrong place.
-3. **Start:** `python3 observatory/server.py`, then open http://127.0.0.1:8080/
+Edit `.env` in the repository root: set `SERIAL_PORT` to the detected port, `LAT` and `LON` to the observing location for the sky view (a nearby town center is sufficient), and optionally `ALT_KM` in kilometers. On the tested XIAO C6, `ANTENNA=1` selects U.FL and `0` the ceramic antenna. Keep `.env` private; copying alone leaves `LAT`/`LON` at zero. If the server says `LAT and LON are not set (.env)`, check the file and restart the server.
+
+```bash
+python3 observatory/server.py
+```
+Open http://127.0.0.1:8080/. See [board setup and troubleshooting](firmware/README.md) for the extended reference and [optional hardware](docs/OPTIONAL_HARDWARE.md) before buying amplifiers or antennas.
 
 ### Outside the US: choose your region
 ```bash
@@ -100,7 +130,7 @@ The first start measures the error of the board's crystal on an LTE tower, which
 
 Tested on Linux, x86-64 and ARM. The macOS commands follow from the code but have not been run. The live software was tested end to end against a synthetic board; the programs it was made from ran for days on a real one.
 
-## What a bare $6 board really hears
+## What a bare C6 board really hears
 Measured with one XIAO ESP32-C6 and a flat sticker antenna behind a window, no amplifier. σ: how far a message stands above every wrong candidate; 8σ is the threshold.
 
 | Signal | Result | How strong |
@@ -131,7 +161,7 @@ GPS, ADS-B, weather satellites, FM, sub-GHz: outside the tuning range. Starlink 
 ## What is in the box
 | Folder | | State |
 |---|---|---|
-| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit; for ESP32-C6 and ESP32-S3 | builds, or [ready to flash](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.2.0); built and flashed on a real board on 26 December 2026 |
+| [`firmware/`](firmware/README.md) | receive-only extension of ESP-SDR: snapshots on exact cycles, on-chip panorama, antenna switch as control, transmit audit; for ESP32-C6 and ESP32-S3 | builds, or [ready to flash](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.4.0); built and flashed on a real board on 26 December 2026 |
 | [`decoders/`](decoders/README.md) | LTE, 5G NR (with TS 38.211 5.4 phase-restart fix), BLE, satellite radio in C11 and Python; 40 ms lock on SIB1; an integer-only receiver that fits on the chip | used on real signals; the on-chip one only offline |
 | [`observatory/`](observatory/) | live receiver, page with 3D sky, [photo frame and kiosk](docs/PHOTO_FRAME.md), demo | works |
 | [`positioning/`](docs/POSITIONING.md) | finds the receiver on the globe from Doppler and area codes, without GPS | 17 to 130 km on one real archive |

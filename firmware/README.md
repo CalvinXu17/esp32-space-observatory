@@ -1,5 +1,7 @@
 # Firmware: a receive-only extension of ESP-SDR
 
+[ListenToSpace.com](https://listentospace.com/#get) offers firmware downloads and a WebSerial flasher that checks the image and chip. The C6 and S3 release images ran on real boards; a write using the site’s flasher has not yet been tried on physical hardware. The command-line instructions below are the tested route.
+
 **The foundation is [ESP-SDR](https://github.com/ESPARGOS/esp-sdr) by Florian Euchner / ESPARGOS (GPL-3.0).** They found the undocumented debug path that hands the raw ADC samples of an ESP32 to its CPU, and wrote the receiver, tuning, gain, filter and serial code. Without it there is nothing here. This folder holds our additions as four headers and one patch against commit `3ab3b65b`.
 
 | | from ESP-SDR `3ab3b65b` | added here |

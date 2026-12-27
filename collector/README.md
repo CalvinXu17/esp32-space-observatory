@@ -1,5 +1,7 @@
 # Collector: many stations, one map
 
+[ListenToSpace.com](https://listentospace.com/) shows predicted satellite passes. Local station viewing is optional and read-only; a page you authorize can read the receiver’s exact antenna coordinates. Public station contributions to that site are not yet open. This guide is for operating your own collector.
+
 Optional, and off by default on both sides. A station reports to nobody unless its owner sets `AGGREGATOR_URL`. The collector is one Python file with SQLite, for anybody who wants to run a network of $6 receivers.
 
 ```bash

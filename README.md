@@ -1,5 +1,7 @@
 # ESP32 Space Observatory
 
+**[ListenToSpace.com](https://listentospace.com/)** shows predicted satellite passes and offers firmware downloads and a browser flasher. The release images ran on real boards; this site’s WebSerial write has not yet been tried on physical hardware. See the [firmware guide](firmware/README.md) for the tested command-line path. Founded by Keven Crick ([@keven_ink](https://x.com/keven_ink)). Public station contributions are not yet open.
+
 **A $6 ESP32-C6 and a sticker antenna on a window decode satellites.** This repository has the firmware extension, the decoders, a 3D page to watch it, and a demo that needs no hardware at all.
 
 ![The page in demo mode](docs/demo.png)

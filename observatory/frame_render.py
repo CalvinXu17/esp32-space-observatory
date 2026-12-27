@@ -81,7 +81,7 @@ def scene(state, sky, now, demo=False, paused=False):
     for signal in (True, False):                                          # optional external hardware: its newest signal and its newest level. Not the detail text
         r = next((r for r in reversed(state["addon"]) if r.get("value") and bool(r["tier"]) == signal), None)
         if r: D["x", signal] = dict(kind="addon", name=r["title"], what={"decoded": "decoded", "carrier": "received"}.get(r["tier"], "measured"), more=r["source"], value=r["value"], tier=r["tier"], t=when(r["ts_utc"]))
-    bands = [dict(key=k, avg=b["avg_db"], ctl=b["ctl_db"], t=when(b["ts_utc"])) for k, b in sorted(state["bands"].items())]
+    bands = [dict(key=k, avg=b["avg_db"], ctl=b["ctl_db"] or b["avg_db"], t=when(b["ts_utc"])) for k, b in sorted(state["bands"].items())]
     return dict(now=now, demo=demo, stopped=st == "stopped", paused=paused, note=note, ready=bool(sky and sky.get("craft")), up=up, decodes=sorted(D.values(), key=lambda d: (now - d["t"] > 600, ("sat", "addon", "cell", "ble", "part").index(d["kind"]), -d["t"])), bands=bands,
                 named=sum(k[0] == "s" for k in D), cells=sum(k[0] == "c" for k in D))
 
@@ -337,7 +337,7 @@ class Picture:
     def craft(s): return [(q["tier"], q["name"], {"decoded": "heard and decoded", "carrier": "its band is heard"}.get(q["tier"], "predicted from its orbit"), "%.0f\u00b0 %s" % (q["el"], SIDES[round(q["az"] / 45) % 8]), "%s km" % format(q["km"], ",")) for q in s.S["up"]]
 
     def bands(s, x, y, w, h, n=7):
-        """small spectra: with the antenna, and in grey with the antenna switch released"""
+        """small spectra: with the antenna, and in grey with the antenna switch released. A board without a switch has no control, so all of it is grey"""
         k, c, B = s.k, s.c, s.S["bands"]; l = s.z(11.5, 9); y = s.title(x, y, w, "Band activity", "MHz, last sweep") + round(5 * s.u); H = s.pad * .2 + s.z(13, 11) * 1.65; h -= H + 5 * s.u
         if not B: s.text(x, y + l * 2, "no sweep yet", l, k.dim); return
         n = min(n, len(B)); gap = max(5, round(9 * s.u)); W = (w - gap * (n - 1)) / n; B = sorted(sorted(B, key=lambda b: -b["t"])[:n], key=lambda b: b["key"])

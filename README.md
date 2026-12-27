@@ -1,12 +1,18 @@
 # ESP32 Space Observatory
 
-**[ListenToSpace.com](https://listentospace.com/)** shows predicted passes at real-time speed. No receiver is needed for My Sky Cone. The separate **Founding Receiver · Keven Crick** view shows opt-in, rounded receive-only band measurements with UTC freshness. Predictions are not reception, and public community contributions are not open.
+**[ListenToSpace.com](https://listentospace.com/)** is a free, browser-based satellite viewer. It opens at **1× real time**. Choose a place in **My Sky Cone** to see predicted passes and visibility from public orbits; no receiver is needed. Your precise browser location stays in the tab.
+
+**Founding Receiver · Keven Crick** is a separate, opt-in, one-way public feed. It shows rounded band-floor measurements with UTC freshness. Those band measurements don't identify spacecraft. A separate **Received** badge marks a recent, actual receive-only SIB1 decode matched to a spacecraft’s public catalog orbit. It is not a prediction or evidence of reception at the spacecraft’s current position. Expired decodes disappear, and the badges are hidden during time preview. The feed does not publish the receiver’s location or give viewers access to the receiver.
+
+**Community contributions are closed.** The default-on **Network** layer is intentionally empty: there are no published anonymous reporting areas or community spacecraft detections. A separately run [self-hosted collector](collector/README.md) does not submit to ListenToSpace.com.
 
 An ESP32-C6 and a window antenna received and decoded Starlink Direct to Cell broadcasts in the US. This repository contains the receive-only firmware extension, decoders and observatory.
 
 [![Watch the ListenToSpace launch clip: the International Space Station over Earth](docs/media/ListenToSpace-launch-poster.png)](https://raw.githubusercontent.com/Keven-Crick/esp32-space-observatory/main/docs/media/ListenToSpace-launch.mp4)
 
 [Watch the launch clip (25 seconds, no audio)](https://raw.githubusercontent.com/Keven-Crick/esp32-space-observatory/main/docs/media/ListenToSpace-launch.mp4) · [Firmware and checksums](https://github.com/Keven-Crick/esp32-space-observatory/releases/tag/v1.4.0) · [Self-hosted collector](collector/README.md)
+
+The clip shows orbital predictions, including a labeled time-lapse. It does not show the separate Received feature.
 
 ![The page in demo mode](docs/demo.png)
 *Demo mode. Every signal and satellite in this picture is synthetic.*

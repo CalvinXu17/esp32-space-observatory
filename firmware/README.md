@@ -19,7 +19,7 @@
 **Which board?** The Seeed XIAO ESP32-C6 is the one everything was made for and tested with. An ESP32-S3 works too, with less: read [ESP32-S3](#esp32-s3) first, then use the same two options.
 
 ## Option A: ready-made file, 2 minutes, no ESP-IDF
-For the **Seeed XIAO ESP32-C6**; for an ESP32-S3 the file and the command are [below](#flash-an-esp32-s3). Download **[`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.2.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin)**. It is one file with everything in it, and it goes to address **`0x0`**. Flashing replaces what was on the board.
+For the **Seeed XIAO ESP32-C6**; for an ESP32-S3 the file and the command are [below](#flash-an-esp32-s3). Download **[`esp32c6-space-observatory-v1.2.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/esp32c6-space-observatory-v1.2.0-rx-only-merged.bin)** from the v1.4.0 release. Check it against [FIRMWARE-SHA256SUMS.txt](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/FIRMWARE-SHA256SUMS.txt). It is one file with everything in it, and it goes to address **`0x0`**. Flashing replaces what was on the board.
 
 **In the browser**, with Chrome or Edge on a computer:
 1. Close everything else that uses the board: `server.py`, serial monitors, other browser pages.
@@ -211,16 +211,16 @@ Any board with an ESP32-S3, 4 MB of flash or more, and a USB socket that leads t
 **Tested on one board:** ESP32-S3 revision 0.2, 16 MB of flash and 8 MB of PSRAM (as on N16R8 modules), 26 December 2026. A board without PSRAM, and boards whose *flash* is octal (such as N32R8V), have not been tried. Reports are welcome.
 
 ### Flash an ESP32-S3
-The file is `esp32s3-space-observatory-rx-only-merged.bin`, on the [release page](https://github.com/Keven-Crick/esp32-space-observatory/releases) or made by `firmware/build.sh esp32s3`. **The address is `0x0`**, like on the C6. Flashing replaces what was on the board.
+Download [`esp32s3-space-observatory-v1.3.0-rx-only-merged.bin`](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/esp32s3-space-observatory-v1.3.0-rx-only-merged.bin) from the v1.4.0 release and check its [SHA-256](https://github.com/Keven-Crick/esp32-space-observatory/releases/download/v1.4.0/FIRMWARE-SHA256SUMS.txt). The local build (`firmware/build.sh esp32s3`) instead names its output `esp32s3-space-observatory-rx-only-merged.bin`. Use whichever merged filename you actually have. **The address is `0x0`**, like on the C6. Flashing replaces what was on the board.
 
 - **In the browser,** Chrome or Edge: as in [option A](#option-a-ready-made-file-2-minutes-no-esp-idf), with this file. Remember to change the address to `0x0`.
 - **On the command line, in a normal terminal,** with `esptool` installed as in option A:
   ```bash
-  esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-rx-only-merged.bin
+  esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-v1.3.0-rx-only-merged.bin
   ```
 - **On the command line, in a terminal with ESP-IDF loaded:**
   ```bash
-  python3 -m esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-rx-only-merged.bin
+  python3 -m esptool --chip esp32s3 --port /dev/ttyACM0 write-flash 0x0 esp32s3-space-observatory-v1.3.0-rx-only-merged.bin
   ```
 
 Many S3 boards have **two USB sockets. Use the one marked `USB`,** not `UART` or `COM`: this firmware answers on the chip's own USB (`USB JTAG/serial debug unit`) only. If the board does not answer the flash tool, hold BOOT, tap RESET, release BOOT. Afterwards unplug it, plug it in again, and run `python3 scripts/check_board.py`. `antenna_check.py` needs an antenna switch and says so.

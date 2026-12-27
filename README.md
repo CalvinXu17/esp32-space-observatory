@@ -77,12 +77,6 @@ Open `/kiosk` on an old tablet, or point an e-ink frame, Home Assistant or a $14
 
 The main page itself fits phones, foldables and tablets; *Add to Home Screen* makes it look like an app.
 
-### Let listentospace.com show your station (optional, off by default)
-```bash
-python3 observatory/server.py --allow-listentospace     # or ALLOW_WEB_ORIGIN=https://listentospace.com in .env
-```
-Then the page https://listentospace.com, opened in a browser on the same computer, may read `/api/state`, `/api/sky`, `/api/history` and `/api/stations` of your receiver. No other page may, and none can give orders: pausing, choosing a band and all settings stay with the page of the receiver itself. **`/api/state` holds the exact place of your antenna and everything that was decoded**, so switch this on only if you trust that page. Chromium 151 asks for permission first; other browsers have not been tried, and some may not allow it at all.
-
 ### With a Flipper Zero (optional)
 It adds what the ESP32 cannot tune to: 400 to 406 MHz, 435 to 438 MHz and the ISM bands below 1 GHz. No custom firmware, receive only:
 ```bash

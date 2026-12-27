@@ -13,7 +13,7 @@ The decoders read public broadcast messages that networks send to every phone: s
 ## Your privacy
 - **Raw recordings and logs show where you live.** So do screenshots of the page with its coordinates, lists of cells, and Doppler tables. Keep `data/`, `.env` and `config.json` private; git ignores them.
 - The page listens on 127.0.0.1 and has no login. `--host 0.0.0.0` opens it to your local network: do that only where you trust everybody. Do not put it on the internet.
-- `ALLOW_WEB_ORIGIN` and `--allow-listentospace` let one other web page read this station in your browser, its exact place included. Off by default. That page can only read; orders are refused from every page but the receiver's own.
+- `ALLOW_WEB_ORIGIN` lets one other HTTPS web page read this station in your browser, its exact place included. Off by default. That page can only read; orders are refused from every page but the receiver's own.
 - Reporting to a network is off by default. `collector/README.md` lists what is sent.
 - Before you publish a fork: `python3 scripts/privacy_audit.py --words FILE`, with your own list of words kept **outside** the repository.
 

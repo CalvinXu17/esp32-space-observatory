@@ -37,6 +37,7 @@ There is no setting that sends exact coordinates. The cell is fixed, so averagin
 | `GET /api/v1/health` | |
 
 ## Running it for others
+- Stations with `REGION=EU` or `APAC` send names of bands that an older collector does not know, and it refuses the whole report. Update the collector first.
 - It listens on 127.0.0.1. Put a reverse proxy with TLS in front (Caddy: `collector.example.org { reverse_proxy 127.0.0.1:8090 }`), set `TRUST_PROXY=1`, and switch off the proxy's access log.
 - One shared token for all contributors keeps strangers out, not a contributor who lies. Treat the data accordingly.
 - A station is known by a random key made on first use. The collector stores its hash; the public number is part of that hash, so nobody can write in the name of another station.

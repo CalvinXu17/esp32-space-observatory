@@ -29,6 +29,7 @@ The macOS and Windows commands follow from the code but have not been run.
 | | |
 |---|---|
 | `--band-plan sonde,cubesat,ism` | which bands; default all |
+| `--region EU` | `ism` on 433.92 and 868.35 MHz only, as used in Europe; default `US`, all four channels. The app has its own list |
 | `--dry-run` | print every command of one round, open no port |
 | `--list-ports`, `--port` | choose between several Flippers |
 | `--every 60` | seconds until a floor or a standing carrier is repeated |
@@ -52,7 +53,7 @@ One round of all bands takes about 40 seconds. A shorter plan comes around faste
 |---|---|---|
 | `sonde` | 400.0 to 406.0 MHz, every 0.5 MHz | weather balloons, for example Graw DFM-09 and Vaisala RS41, on narrow channels. Many stations launch about an hour before 00 and 12 UTC |
 | `cubesat` | 435.0 to 438.0 MHz, every 0.5 MHz, and 437.800 MHz | amateur satellites; 437.800 MHz is the downlink of the FM repeater of the ISS, when it is on |
-| `ism` | 315.0, 433.92, 868.35, 915.0 MHz | sensors, door openers, tyre valves |
+| `ism` | 315.0, 433.92, 868.35, 915.0 MHz; with `--region EU` 433.92 and 868.35 MHz | sensors, door openers, tyre valves |
 
 A rise at 437.8 MHz is evidence for the ISS only if it comes and goes with a predicted pass. The same band carries ground stations and amateur radio.
 

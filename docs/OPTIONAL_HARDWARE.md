@@ -34,7 +34,7 @@ pip install pyserial                                                            
 python3 addons/flipper/flipper_bridge.py | python3 observatory/addon_pipe.py flipper  # on the Flipper: Settings > System > Debug: ON, no app open
 ADDONS=flipper python3 observatory/server.py                                          # in a second window; add --demo without an ESP32
 ```
-- **What you get:** the noise floor and carriers from 400 to 406 MHz (weather balloons) and 435 to 438 MHz (amateur satellites, ISS repeater on 437.800 MHz), and levels and packets on 315, 433.92, 868.35 and 915 MHz. On the page, on `/kiosk` and in `/api/frame.png`.
+- **What you get:** the noise floor and carriers from 400 to 406 MHz (weather balloons) and 435 to 438 MHz (amateur satellites, ISS repeater on 437.800 MHz), and levels and packets on 315, 433.92, 868.35 and 915 MHz (`--region EU`: 433.92 and 868.35). On the page, on `/kiosk` and in `/api/frame.png`.
 - **What you do not get:** the data of a balloon or a satellite. The command line of the Flipper tells that a carrier is there and how strong it is. For decoding take an RTL-SDR.
 - **How far it hears, calculated:** with the built-in antenna, outdoors in a quiet place, a balloon at 10 km but not at 30 km. Satellites as a rule not at all; they need an outdoor antenna, best a Yagi with a preamplifier, and the radio inside the Flipper has no connector for one. Indoors all of it gets much worse.
 - **Receive only:** the bridge can send four commands, all of them receive or information commands, and refuses everything else.

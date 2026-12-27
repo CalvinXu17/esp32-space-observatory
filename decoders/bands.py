@@ -6,19 +6,40 @@ Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only
 Gain 40 at 2.4 GHz: at 55 strong Wi-Fi clips 3 percent of the samples and smears over every channel.
 Levels are dB of the receiver's own scale at a fixed gain; they are not calibrated to dBm. A signal counts as external only where the antenna trace stands out and the control does not."""
 import statistics as st, struct, time, zlib
-from math import log10
+from math import ceil, floor, log10
 PH = struct.Struct("<IIIHHHHhhBBBB"); STEP = 40 / 512                     # panorama header; MHz per bin at 40 MS/s
 LIN = [10 ** (c / 20) for c in range(256)]                               # code (half decibels) -> power
 # key: name, baseband MHz, tuning to set the gain at, gain, first LO kHz, step kHz, count, averages, repeats, first output MHz, output step MHz, points, harmonic
 BANDS = {
     "2400-2484": ("Wi-Fi, Bluetooth, Zigbee", 40, 2440, 40, 2402000, 2000, 41, 16, 2, 2400.0, 0.5, 169, 1),
+    "1805-1880": ("Band 3 cellular downlink", 40, 1842, 75, 1800000, 4000, 22, 16, 1, 1805.0, 0.25, 301, 1),
     "1930-1990": ("PCS cellular downlink", 40, 1960, 75, 1924000, 4000, 19, 16, 1, 1930.0, 0.25, 241, 1),
+    "2110-2170": ("Band 1 cellular downlink", 40, 2140, 75, 2106000, 4000, 18, 16, 1, 2110.0, 0.25, 241, 1),
     "2110-2180": ("AWS cellular downlink", 40, 2145, 75, 2106000, 4000, 20, 16, 1, 2110.0, 0.25, 281, 1),
     "2200-2290": ("S-band space telemetry", 40, 2240, 65, 2204000, 4000, 22, 16, 1, 2200.0, 0.5, 181, 1),
+    "2300-2400": ("Band 40 (2.3 GHz 5G and LTE)", 40, 2350, 65, 2296000, 4000, 28, 16, 1, 2300.0, 0.5, 201, 1),
     "2320-2345": ("SiriusXM satellite radio", 40, 2332, 75, 2316000, 2000, 17, 24, 1, 2318.0, 0.125, 233, 1),
     "2496-2690": ("Band 41 (2.5 GHz 5G and LTE)", 40, 2590, 70, 2496000, 4000, 49, 16, 1, 2496.0, 1.0, 195, 1),
+    "2620-2690": ("Band 7 cellular downlink", 40, 2655, 70, 2616000, 4000, 20, 16, 1, 2620.0, 0.25, 281, 1),
     "5745-5825": ("5.8 GHz Wi-Fi, 3rd harmonic", 54, 1927, 75, 1915000, 2000, 14, 16, 1, 5745.0, 0.5, 161, 3)}
-def heard_by(chip): return [k for k, b in BANDS.items() if b[-1] == 1 or chip == "esp32c6"]      # the third harmonic was received by the C6 only
+# which of them are worth a look where. The four bands that only EU and APAC have were laid out like their neighbours; their gains have not been tried on the air
+REGIONS = dict(US=("2400-2484", "1930-1990", "2110-2180", "2200-2290", "2320-2345", "2496-2690", "5745-5825"),
+               EU=("2400-2484", "1805-1880", "2110-2170", "2200-2290", "2620-2690"),           # ITU Region 1
+               APAC=("2400-2484", "1805-1880", "2110-2170", "2300-2400", "2496-2690"))         # ITU Region 3
+RANGE = dict(esp32c6=(1777, 2929), esp32s3=(1830, 2799), esp32=(1784, 2910))                   # MHz that the synthesiser reaches, measured (firmware/README.md)
+def reach(chip): return RANGE.get(chip, (1850, 2750))                                          # any other: what ESP-SDR lists for the C3
+def heard_by(chip, region="US"): return [k for k in REGIONS[region] if BANDS[k][-1] == 1 or chip == "esp32c6"]      # the third harmonic was received by the C6 only
+
+
+def fit(key, chip):
+    """the row of a band, cut to what this chip can tune to: an ESP32-S3 gets Band 3 from 1830 MHz on"""
+    name, bw, mid, gain, lo, st_, cnt, avg, rep, f0, step, n, h = BANDS[key]; a, z = reach(chip)
+    if h > 1: return BANDS[key]
+    i, j = max(0, ceil((a * 1000 - lo) / st_)), min(cnt, (z * 1000 - 500 - lo) // st_ + 1); k, m = max(0, ceil((a - f0) / step)), min(n, floor((z - f0) / step) + 1)      # 500 kHz: the second sweep of a board without a switch
+    if k or m < n: name += ", %g to %g MHz on this chip" % (f0 + k * step, f0 + (m - 1) * step)
+    return name, bw, min(max(mid, a), z), gain, lo + i * st_, st_, j - i, avg, rep, f0 + k * step, step, m - k, h
+
+
 SDARS = ((2328.4, 2332.0, "Sirius satellite TDM, 2330.207 MHz"), (2334.6, 2336.0, "XM satellite TDM, 2335.305 MHz"), (2341.5, 2342.9, "XM satellite TDM, 2342.205 MHz"))      # siriusxm/sdars.py proves such a carrier by its symbol rate and QPSK
 REPEATER = ((2324.4, 2327.6, "Sirius ground repeaters, COFDM"), (2336.6, 2341.0, "XM ground repeaters, COFDM")); QUIET = ((2318.0, 2319.5), (2345.4, 2347.0))      # QUIET lies outside the service
 
@@ -109,7 +130,7 @@ def sdars(A, C, f0, step):
 
 def measure(board, key, ant=1):
     """both antenna switch positions of one band (antenna, switch released) -> record fields. Ends with the antenna selected. Without a switch: two sweeps with the only antenna, see above"""
-    name, bw, mid, gain, lo, st_, cnt, avg, rep, f0, step, n, h = BANDS[key]
+    name, bw, mid, gain, lo, st_, cnt, avg, rep, f0, step, n, h = fit(key, board.chip)
     for c in ("BANDWIDTH %d" % bw, "FREQ %d" % mid, "GAIN MANUAL %d" % gain): board.cmd(c)
     a = [lo, st_, cnt, 512, avg, 1, 300, 0]
     if not board.switch:

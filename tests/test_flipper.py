@@ -80,6 +80,10 @@ check("band plan lies inside the receiver's ranges", all(B.tunes(f) for P in B.P
 with contextlib.redirect_stdout(out): B.main(["--dry-run"])
 D = out.getvalue().split("\n")[:-1]; check("--dry-run: %d commands, all pass the gate" % len(D), len(D) == 30 and not any(map(refused, D)))
 
+out = io.StringIO()
+with contextlib.redirect_stdout(out): B.main(["--dry-run", "--region", "eu"])
+E = out.getvalue().split("\n")[:-1]; check("--region EU: 433.92 and 868.35 MHz, not 315 and 915; balloons and satellites as before", E == [q for q in D if not re.search(r" (315|915)0{6}\b", q)] and len(E) == 26 and "subghz rx 868350000 0" in E)
+
 # 2. the folder: no name of a transmit function or command in any file, and the settings of the app
 F = {p: p.read_text() for p in (R / "addons/flipper").rglob("*") if p.is_file() and "__pycache__" not in p.parts}; tx = re.compile("(?i)" + "|".join(("[_ ]t" + "x\\b", "\\bt" + "x_", "s" + "tx\\b", "async_t" + "x", "trans" + "mitter", "subghz.ch" + "at", "write_pac" + "ket", "pata" + "ble")))
 check("no transmit function or command in %d files of addons/flipper" % len(F), len(F) >= 5 and [(p.name, m[0]) for p, t in F.items() for m in tx.finditer(t)] == [] and all(tx.search(q) for q in SEND))

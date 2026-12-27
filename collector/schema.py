@@ -6,7 +6,7 @@ Pure standard library. Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: 
 import math, re
 SCHEMA = "space-observatory.ingest.v1"; MAX_BYTES = 16384; CELL = {"grid": 0.5, "coarse": 5.0}
 TAGS = ("esp32-c6", "esp32-s3", "esp32", "antenna-ceramic", "antenna-external", "reflector", "lna", "pi5-sdio", "rtlsdr", "flipper", "tablet", "demo")
-BANDS = ("2400-2484", "1930-1990", "2110-2180", "2200-2290", "2320-2345", "2496-2690", "5745-5825")
+BANDS = ("2400-2484", "1930-1990", "2110-2180", "2200-2290", "2320-2345", "2496-2690", "5745-5825", "1805-1880", "2110-2170", "2300-2400", "2620-2690")      # the last four: stations with REGION=EU or APAC
 
 
 class Invalid(ValueError): "not a valid report"

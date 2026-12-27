@@ -16,7 +16,7 @@ LEAD_DEFAULT = (SNAP - (OFF[13] + FFT - OFF[0])) / 2 - OFF[0]
 
 
 class Cell:
-    def __init__(self, pci, sfn, n, delay_us, doppler_hz, drift_hz_s, ref):
+    def __init__(self, pci, sfn, n, delay_us, doppler_hz, drift_hz_s, ref, mhz=FMHZ):
         self.pci = pci
         self.sfn = sfn
         self.n = n
@@ -24,10 +24,11 @@ class Cell:
         self.f = doppler_hz
         self.a = drift_hz_s
         self.ref = ref
+        self.mhz = mhz
 
     def shift(self, t):
         d = t - self.ref
-        return self.tau - (self.f * d + 0.5 * self.a * d * d) / FMHZ * 1e-6
+        return self.tau - (self.f * d + 0.5 * self.a * d * d) / self.mhz * 1e-6
 
     def start(self, n):
         return n * 0.01 + self.shift(n * 0.01)
@@ -72,7 +73,7 @@ def tb_40ms(cell, ppm, after, period_ms=40):
         n += 1
     g = F_CPU * (1 + ppm * 1e-6)
     c = round((cell.start(n) + 5e-3 - LEAD_DEFAULT) * g)
-    rate = 1 - (cell.f + cell.a * (n * 0.01 - cell.ref)) / FMHZ * 1e-6
+    rate = 1 - (cell.f + cell.a * (n * 0.01 - cell.ref)) / cell.mhz * 1e-6
     T = round(period_ms * 1e-3 * rate * g * 65536)
     k = (c << 16) // T
     T_int, T_frac, phi0 = T >> 16, T & 65535, c - (k * T >> 16)
@@ -91,7 +92,7 @@ def pick_target(cells):
     return max(need or live, key=lambda c: c.get("mib_sigma", 0))
 
 
-def plan(path, det_json, ppm, lead_s=1.2):
+def plan(path, det_json, ppm, lead_s=1.2, mhz=FMHZ):
     """From a blind phase-1 capture and its c6_live_det JSON, compute (target_pci, Cell, tb_cfg, n_blind)."""
     cycs = read_cycles(path)
     if len(cycs) < 60:
@@ -113,6 +114,7 @@ def plan(path, det_json, ppm, lead_s=1.2):
         float(target["doppler_hz"]),
         float(target["drift_hz_s"]),
         ref,
+        mhz,
     )
     cfg = tb_40ms(cell, ppm, t_last + lead_s)
     if cfg is None:

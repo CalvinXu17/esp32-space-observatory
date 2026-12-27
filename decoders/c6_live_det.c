@@ -1,5 +1,6 @@
-/* c6_live_det.c: LTE cells at 1992.5 MHz in one ESP32-C6 dwell (LO 1997 MHz, 16 MS/s, 16380-sample snapshots). Receive only; public broadcast signals only (PSS, SSS, CRS, MIB, and SIB1, SIB2, SIB3 with SI-RNTI).
- * usage: c6_live_det CAPTURE [clock ppm]      one JSON object on stdout. Single thread, about 30 MB.
+/* c6_live_det.c: LTE cells 5 MHz wide on one satellite frequency in one ESP32-C6 dwell (1992.5 MHz with LO 1997 MHz, 16 MS/s, 16380-sample snapshots). Receive only; public broadcast signals only (PSS, SSS, CRS, MIB, and SIB1, SIB2, SIB3 with SI-RNTI).
+ * usage: c6_live_det CAPTURE [clock ppm [MHz]]      one JSON object on stdout. Single thread, about 30 MB. MHz: default 1992.5, the only frequency on which real satellites were decoded.
+ * The recording must have been made with the LO at the whole MHz floor(MHz + 4.5), as observatory/receiver.py does; snapshots with another LO are left out.
  * Works on a 7.68 MS/s baseband copy. SIB1 to SIB3: soft values summed over the whole dwell, decoded with ltedec.c, only for cells with mib_sigma >= SIB_MIN.
  * build: gcc -O3 -std=gnu11 -march=native -ffast-math -o c6_live_det c6_live_det.c ltedec.c -lm      (scripts/test_repo.sh builds negative controls with -D)
  * Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only */
@@ -13,8 +14,9 @@ typedef float complex cf;
 #ifndef FMHZ
 #define FMHZ 1992.5
 #endif
-#define FC (FMHZ * 1e6)
-#define LO 1997e6
+static double fmhz = FMHZ; static int lo_mhz;
+#define FC (fmhz * 1e6)
+#define LO (lo_mhz * 1e6)
 #ifndef SIB_MIN
 #define SIB_MIN 15.0             /* MIB sigma from which SIB1 is tried */
 #endif
@@ -83,7 +85,7 @@ static int S; static uint8_t *raw; static float *shf; static double *t, *x, *hos
 typedef struct __attribute__((packed)) { uint32_t magic, seq; uint64_t t0, us; uint32_t dur, slot; uint16_t n, mhz; uint8_t rate, fmt, shift, gain; int16_t dci, dcq; uint32_t clip, bytes; } hdr;
 static void load(const char *p) {
     FILE *f = fopen(p, "rb"); if (!f) die("open"); uint8_t h[5]; static uint8_t b[1 << 17]; uint32_t n; raw = xa((size_t)MAXF * NS); shf = xa(4 * MAXF); t = xa(8 * MAXF); x = xa(8 * MAXF); host = xa(8 * MAXF); us = xa(8 * MAXF); ok = xa(4 * MAXF);
-    while (S < MAXF && fread(h, 1, 5, f) == 5) { memcpy(&n, h + 1, 4); if (n > sizeof b || fread(b, 1, n, f) != n) break; hdr g; if (h[0] != 'F') continue; memcpy(&g, b + 8, sizeof g); if (g.mhz != 1997 || g.n != NS || g.fmt != 4 || g.rate != 6) continue; const uint8_t *q = b + 8 + sizeof g; int mn = 255, mx = 0; for (int i = 0; i < 2048; i++) { if (q[i] < mn) mn = q[i]; if (q[i] > mx) mx = q[i]; } if (mn == mx) continue; memcpy(raw + (size_t)S * NS, q, NS); shf[S] = 1 << g.shift; memcpy(&host[S], b, 8); us[S] = g.us * 1e-6; t[S++] = g.t0 / 160e6 / (1 + ppm * 1e-6); }
+    while (S < MAXF && fread(h, 1, 5, f) == 5) { memcpy(&n, h + 1, 4); if (n > sizeof b || fread(b, 1, n, f) != n) break; hdr g; if (h[0] != 'F') continue; memcpy(&g, b + 8, sizeof g); if (g.mhz != lo_mhz || g.n != NS || g.fmt != 4 || g.rate != 6) continue; const uint8_t *q = b + 8 + sizeof g; int mn = 255, mx = 0; for (int i = 0; i < 2048; i++) { if (q[i] < mn) mn = q[i]; if (q[i] > mx) mx = q[i]; } if (mn == mx) continue; memcpy(raw + (size_t)S * NS, q, NS); shf[S] = 1 << g.shift; memcpy(&host[S], b, 8); us[S] = g.us * 1e-6; t[S++] = g.t0 / 160e6 / (1 + ppm * 1e-6); }
     fclose(f); if (S < 60) die("fewer than 60 snapshots"); for (int i = 0; i < S; i++) x[i] = t[i] - t[0];
 }
 static uint8_t gate[NS]; static cf zz[NF], X[NF]; static plan *P2;
@@ -100,7 +102,7 @@ static void prep(void) {
     P2 = mk(NF, -1); plan *pb = mk(NB, 1), *pp = mk(NP, 1); foff = FC / (1 + ppm * 1e-6) - LO; k0 = lrint(foff / 800); res = foff - 800.0 * k0; float *lev = xa(4 * S), p[NS / 64], *lim = xa(4 * S); for (int i = 0; i < S; i++) lev[i] = blockp(i, p); const float L = 2.5f * pct(lev, S, 0.25); (void)lim;
     float *m = xa(4 * NF), *pw = xa(4 * NF); double *pm = xa(8 * NF); int nu = 0; for (int i = 0; i < S; i++) { ok[i] = whiten(i, L, pw); if (ok[i] < 0.5f) continue; nu++; for (int k = 0; k < NF; k++) { m[k] += crealf(X[k]) * crealf(X[k]) + cimagf(X[k]) * cimagf(X[k]); pm[k] += pw[k]; } }
     if (nu < 40) die("too few clean snapshots"); for (int k = 0; k < NF; k++) m[k] /= nu; const float md = pct(m, NF, 0.5); float *d = xa(4 * NF); for (int k = 0; k < NF; k++) d[k] = fabsf(m[k] - md); const float th = md + 6 * 1.4826f * pct(d, NF, 0.5); uint8_t *bad = xa(NF); for (int k = 0; k < NF; k++) if (m[k] > th) for (int j = -2; j <= 2; j++) bad[(k + j + NF) % NF] = 1;
-    double a = 0, c = 0; int na = 0, nc = 0; for (int k = 0; k < NF; k++) { blanked += bad[k]; const double fr = 1997 + (k < NF / 2 ? k : k - NF) * 8e-4; if (bad[k]) continue; if (fr >= 1990.25 && fr <= 1994.75) { a += pm[k]; na++; } if (fr >= 1999 && fr <= 2003) { c += pm[k]; nc++; } } carrier = 10 * log10(a / na / (c / nc));
+    double a = 0, c = 0; int na = 0, nc = 0; for (int k = 0; k < NF; k++) { blanked += bad[k]; const double fr = lo_mhz + (k < NF / 2 ? k : k - NF) * 8e-4; if (bad[k]) continue; if (fr >= fmhz - 2.25 && fr <= fmhz + 2.25) { a += pm[k]; na++; } if (fr >= lo_mhz + 2 && fr <= lo_mhz + 6) { c += pm[k]; nc++; } } carrier = 10 * log10(a / na / (c / nc));
     cf T[3][1251]; for (int r = 0; r < 3; r++) { double e = 0; for (int b = -625; b <= 625; b++) { double complex s = 0; for (int k = 0; k < 62; k++) { const double f = (k < 31 ? k - 31 : k - 30) * 15e3 - b * 800.0, w = M_PI * f / 15e3; s += ZC[r][k] * (fabs(w) < 1e-9 ? 1.0 : sin(w) / w * cexp(I * w)); } T[r][b + 625] = conj(s); e += creal(s * conj(s)); } for (int b = 0; b < 1251; b++) T[r][b] *= 1 / sqrt(e); }
     Z = xa((size_t)S * sizeof *Z); for (int r = 0; r < 3; r++) PW[r] = xa((size_t)S * LP * 2); static cf B[NB], y[NB], C[NP], v[NP]; const float g = 1 / sqrtf(NF);
     for (int i = 0; i < S; i++) { if (ok[i] < 0.5f) continue; whiten(i, L, NULL); for (int k = 0; k < NF; k++) if (bad[k]) X[k] = 0;
@@ -112,7 +114,7 @@ static void prep(void) {
 /* one OFDM symbol at time u after the start of snapshot i, Doppler fi: the 300 carriers */
 typedef struct { int i, ns, l; float xx, u; cf g[300]; } sym;
 static plan *P5; static sym *Y; static int ny, cy;
-static double tau_at(double tau, double f, double a, double d) { return tau - (f * d + 0.5 * a * d * d) / FMHZ; }
+static double tau_at(double tau, double f, double a, double d) { return tau - (f * d + 0.5 * a * d * d) / fmhz; }
 static void demod(int i, double u, double fi, cf *g) { static cf b[512], o[512]; const int j = ceil(u * FB - 1e-6); const double w = -2 * M_PI * (res + fi) / FB; cf r = cexp(I * w * j), s = cexp(I * w); for (int k = 0; k < 512; k++) { b[k] = CMPLXF(Z[i][j + k][0], Z[i][j + k][1]) * r; r *= s; } fft(P5, b, o); const double e = -2 * M_PI * 15e3 * (j / FB - u); const float q = 1 / (zs * sqrtf(512)); for (int c = 0; c < 300; c++) { const int k = KC(c); g[c] = o[(k + 512) % 512] * (cf)cexp(I * e * k) * q; } }
 /* symbols wanted: bit 0 CRS, bit 1 PSS+SSS, bit 2 PBCH, bit 3 all of subframes 1, 5 and 6 */
 static void track(const int *sel, int n, double f, double a, double tau, double tr, int want) {
@@ -123,7 +125,7 @@ static void track(const int *sel, int n, double f, double a, double tau, double 
 /* CRS amplitude per snapshot, normalised so that noise gives a constant mean; returns number of snapshots */
 static cf (*R)[50]; static int cR; static int *ro, nr;                                                             /* carrier products with the conjugate reference */
 static void ref(int id) { crs(id); if (cR < ny) { cR = cy; R = realloc(R, cR * sizeof *R); ro = realloc(ro, cR * sizeof(int)); } nr = 0; for (int s = 0; s < ny; s++) if (Y[s].l == 0 || Y[s].l == 4) { const int q = Y[s].l == 4; for (int m = 0; m < 50; m++) R[nr][m] = Y[s].g[6 * m + CK[q]] * conjf(CR[Y[s].ns][q][m]); ro[nr++] = s; } }
-static int amps(double df, double da, double dt, cf *A, int *who) { int n = -1, cnt = 0, last = -1; for (int s = 0; s < nr; s++) { const sym *y = &Y[ro[s]]; const double d = dt - (df * y->xx + 0.5 * da * y->xx * y->xx) / FMHZ, f = df + da * y->xx; const int c0 = CK[y->l == 4]; const float st = 2 * M_PI * 15e3 * 1e-6 * d; float re = 0, im = 0; cf w = cexpf(I * st * KC(c0)), v = cexpf(I * st * 6), a = 0;
+static int amps(double df, double da, double dt, cf *A, int *who) { int n = -1, cnt = 0, last = -1; for (int s = 0; s < nr; s++) { const sym *y = &Y[ro[s]]; const double d = dt - (df * y->xx + 0.5 * da * y->xx * y->xx) / fmhz, f = df + da * y->xx; const int c0 = CK[y->l == 4]; const float st = 2 * M_PI * 15e3 * 1e-6 * d; float re = 0, im = 0; cf w = cexpf(I * st * KC(c0)), v = cexpf(I * st * 6), a = 0;
         for (int m = 0; m < 50; m++) { if (m == 25) w = cexpf(I * st * KC(c0 + 150)); a += R[s][m] * w; w *= v; } (void)re; (void)im; a *= cexpf(-2 * (float)M_PI * I * (float)(f * (y->u + 33.3e-6)));
         if (y->i != last) { if (n >= 0) A[n] /= sqrtf(50 * cnt); n++; A[n] = 0; cnt = 0; last = y->i; if (who) who[n] = last; } A[n] += a; cnt++; } if (n >= 0) A[n] /= sqrtf(50 * cnt); return n + 1; }
 static double pwr(const cf *A, int n) { double s = 0; for (int i = 0; i < n; i++) s += crealf(A[i]) * crealf(A[i]) + cimagf(A[i]) * cimagf(A[i]); return s; }
@@ -232,7 +234,7 @@ static void confirm(const int *sel, int n, int id, double f, double tau, double 
     printf("%s{\"pci\":%d,\"crs_z\":%.1f,\"crs_other_ids\":%.1f,\"pss_sigma\":%.1f,\"sss_sigma\":%.1f,\"sss_rank\":%d,\"mib_sigma\":%.1f,\"mib_runner\":%.1f,\"mib_wrong_id\":%.1f,\"rb\":%d,\"ports\":%d,\"frame_number\":%d,\"doppler_hz\":%.0f,\"drift_hz_s\":%.0f,\"delay_us\":%.2f,\"utc_of_frame\":%.3f,\"on\":%s,\"off\":%s,\"pbch\":%d", nout ? "," : "", id, zfit, null, pn[nid2] / sqrt(pd), sg, rank, best, run, ctl, RB[hb / 24], PT[hb % 3], sb, dop, a, tau, tn, on, off, npb); if (B.tbs) printf(",\"sib1_hex\":\"%s\",\"sib1_rb_start\":%d,\"sib1_tbs\":%d,\"dci_1a_confirmed\":%s", B.s1, B.start, B.tbs, B.dci ? "true" : "false"); else printf(",\"sib1_hex\":null,\"sib1_rb_start\":null,\"sib1_tbs\":null,\"dci_1a_confirmed\":false"); hexout("sib2_hex", B.s2); hexout("sib3_hex", B.s3); printf("}"); nout++; (void)sss0;
 }
 int main(int c, char **v) {
-    if (c < 2) die("usage: c6_live_det CAPTURE [ppm]"); if (c > 2) ppm = atof(v[2]); seqs(); mibtab(); SC = xa(4 * 144 * 1024); P5 = mk(512, -1); load(v[1]); prep(); { float *d = xa(4 * S); for (int i = 0; i < S; i++) d[i] = host[i] - host[0] - x[i]; h0 = host[0] + pct(d, S, 0.02) - 0.045; free(d); } /* 45 ms: typical USB delay between the snapshot and the host clock */
+    if (c < 2) die("usage: c6_live_det CAPTURE [ppm [MHz]]"); if (c > 2) ppm = atof(v[2]); if (c > 3) fmhz = atof(v[3]); if (!(fmhz > 1700 && fmhz < 3000)) die("MHz: 1700 to 3000"); lo_mhz = (int)floor(fmhz + 4.5); seqs(); mibtab(); SC = xa(4 * 144 * 1024); P5 = mk(512, -1); load(v[1]); prep(); { float *d = xa(4 * S); for (int i = 0; i < S; i++) d[i] = host[i] - host[0] - x[i]; h0 = host[0] + pct(d, S, 0.02) - 0.045; free(d); } /* 45 ms: typical USB delay between the snapshot and the host clock */
     int nu = 0; for (int i = 0; i < S; i++) nu += ok[i] >= 0.5f; const double span = x[S - 1]; const int nw = span < 11 ? 1 : (int)lrint(span / 8.1); printf("{\"snapshots\":%d,\"usable\":%d,\"span_s\":%.2f,\"carrier_db\":%.3f,\"blanked_bins\":%d,\"ppm\":%.3f,\"esp_us0\":%.6f,\"utc0\":%.3f,\"cells\":[", S, nu, span, carrier, blanked, ppm, us[0], h0);
     static float s[BP], q[BP]; static int cnt[BP]; int *sel = xa(4 * S);
     for (int w = 0; w < nw; w++) { const double W = span / nw + 1e-6, tc = (w + 0.5) * W; int n = 0; for (int i = 0; i < S; i++) if (ok[i] >= 0.5f && x[i] >= w * W && x[i] < (w + 1) * W) sel[n++] = i; if (n < 40) continue; cand C[64]; int nc = 0;

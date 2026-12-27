@@ -14,6 +14,7 @@ TUNES = ((300.0, 348.0), (387.0, 464.0), (779.0, 928.0))
 PLAN = {"sonde": tuple(400 + i / 2 for i in range(13)),                          # weather balloons
         "cubesat": (435.0, 435.5, 436.0, 436.5, 437.0, 437.5, 437.8, 438.0),     # amateur satellites; 437.800 is the repeater of the ISS
         "ism": (315.0, 433.92, 868.35, 915.0)}                                   # sensors and remote controls
+ISM = {"US": PLAN["ism"], "EU": (433.92, 868.35), "APAC": PLAN["ism"]}                # --region: in Europe these sensors are on 433.92 and 868 MHz
 ALLOWED = (r"device_info", r"subghz rx_carrier (\d{9})", r"subghz rx (\d{9}) 0", r"subghz rx_raw (\d{9})")
 STOP = b"\x03"                                                                   # Ctrl+C ends a receive command
 # names of the stock decoders. Only these are ever repeated; the lines with key, serial number and button are not
@@ -184,7 +185,7 @@ def rounds(f, A, say):
         n += 1
         for b in A.band_plan:
             L = {}
-            for mhz in PLAN[b]:
+            for mhz in A.plan[b]:
                 V = f.level(mhz, A.readings) if f.levels else None
                 if b == "ism":
                     if V: [say(e) for e in spots.add(mhz, V, OOK)]
@@ -199,17 +200,17 @@ def dry(A):
     """what would be sent; no port is opened"""
     print("device_info")
     for b in A.band_plan:
-        for mhz in PLAN[b]:
+        for mhz in A.plan[b]:
             for l in ["subghz rx_carrier %d" % round(mhz * 1e6)] + ["subghz rx %d 0" % round(mhz * 1e6)] * (b == "ism" and A.dwell > 0): print(gate(l).decode().strip())
     return 0
 
 
 def main(argv=None):
     a = argparse.ArgumentParser(description="A Flipper Zero as a receive-only add-on: levels and packets below 1 GHz, as JSON lines.", epilog="Usual: flipper_bridge.py | python3 observatory/addon_pipe.py flipper")
-    a.add_argument("--band-plan", default="sonde,cubesat,ism", help="one or more of sonde, cubesat, ism, with commas; default all"); a.add_argument("--port", help="path, or a number of --list-ports; default: the only Flipper there is"); a.add_argument("--list-ports", action="store_true", help="show the Flippers, without their names")
+    a.add_argument("--band-plan", default="sonde,cubesat,ism", help="one or more of sonde, cubesat, ism, with commas; default all"); a.add_argument("--region", type=str.upper, choices=list(ISM), default="US", help="EU: ism is 433.92 and 868.35 MHz only; default US, all four channels. The app on the Flipper has its own list"); a.add_argument("--port", help="path, or a number of --list-ports; default: the only Flipper there is"); a.add_argument("--list-ports", action="store_true", help="show the Flippers, without their names")
     a.add_argument("--dry-run", action="store_true", help="print every command of one round and send nothing"); a.add_argument("--every", type=float, default=60, metavar="S", help="repeat floors and standing carriers every S seconds; default 60"); a.add_argument("--threshold", type=float, default=8, metavar="DB", help="default 8")
     a.add_argument("--readings", type=int, default=2, metavar="N", help="levels per channel, 1/4 s each; default 2"); a.add_argument("--dwell", type=float, default=5, metavar="S", help="ism: seconds of listening for packets on each channel, 0 = none; default 5"); a.add_argument("--rounds", type=int, default=0, metavar="N", help="stop after N rounds; default 0 = never")
-    A = a.parse_args(argv); A.band_plan = list(dict.fromkeys(A.band_plan.split(",")))
+    A = a.parse_args(argv); A.band_plan = list(dict.fromkeys(A.band_plan.split(","))); A.plan = {**PLAN, "ism": ISM[A.region]}
     if set(A.band_plan) - set(PLAN): a.error("--band-plan: " + ", ".join(PLAN))
     if A.readings < 1 or not 3 <= A.threshold <= 60 or not 0 <= A.dwell <= 600 or A.every < 0 or A.rounds < 0: a.error("a number is out of range")
     if A.dry_run: return dry(A)
@@ -224,7 +225,7 @@ def main(argv=None):
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt())); f = None; again = False
     while True:
         try:
-            f = Flipper(choose(A.port, again)); again = True; note("connected, " + ("the app sends sweeps" if f.app else "firmware " + f.firmware)); f.app or f.level(PLAN[A.band_plan[0]][0], 1)
+            f = Flipper(choose(A.port, again)); again = True; note("connected, " + ("the app sends sweeps" if f.app else "firmware " + f.firmware)); f.app or f.level(A.plan[A.band_plan[0]][0], 1)
             f.levels or note("the firmware shows levels only with Settings > System > Debug switched on. Without it: packets and raw edges"); (app_rounds if f.app else rounds)(f, A, say); return 0
         except BrokenPipeError: os.dup2(os.open(os.devnull, os.O_WRONLY), 1); return 0       # the program behind the pipe has ended
         except KeyboardInterrupt: return 0

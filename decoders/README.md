@@ -4,7 +4,7 @@ C11 and Python, no SDR framework. `make` builds everything with gcc or clang in 
 
 | Program | Reads | Up to |
 |---|---|---|
-| `c6_live_det` | Starlink Direct to Cell, LTE on 1992.5 MHz, 5 MHz wide | PSS, SSS, MIB, DCI 1A, SIB1, SIB2, SIB3; Doppler, drift, delay |
+| `c6_live_det` | Starlink Direct to Cell, LTE on 1992.5 MHz or a frequency you name, 5 MHz wide | PSS, SSS, MIB, DCI 1A, SIB1, SIB2, SIB3; Doppler, drift, delay |
 | `c6_band_det lte` | LTE cells on every 100 kHz raster position | MIB with 1, 2 or 4 antenna ports |
 | `tower_sib1` | LTE towers of 10, 15, 20 MHz | SIB1: network, area code, cell number |
 | `nr_sync` | 5G NR, 15 or 30 kHz | PSS, SSS, cell ID |
@@ -17,7 +17,7 @@ Python helpers: `sched_sib1.py` (40 ms lock), `rrc.py` and `sib1_check.py` (ASN.
 
 ```bash
 make
-./c6_live_det ../samples/d2c_1997.bin 2.5                     # last number: clock error of the board in ppm
+./c6_live_det ../samples/d2c_1997.bin 2.5                     # 2.5: clock error of the board in ppm. A satellite frequency in MHz may follow
 ./tower_sib1 ../samples/lte_2140.bin 2140 2.5
 ./nr_sync ../samples/nr_2140.bin 2140 2.5 15 && python3 nr/nr_decode.py ../samples/nr_2140.bin 2141.05 15 123 --ppm 2.5
 python3 siriusxm/sdars.py ../samples/sdars_2333.bin --ppm 2.5

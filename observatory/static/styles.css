@@ -35,6 +35,8 @@ input[type=text] { font: inherit; color: var(--fg); background: #000; border: 1p
 footer { padding: 1rem; color: var(--fg3); font-size: .84rem; border-top: 1px solid var(--line2); }
 /* safe areas: nothing under a notch, a camera hole or the home bar */
 .bar { padding: max(.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .5rem max(1rem, env(safe-area-inset-left)); } main { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); } footer { padding-bottom: max(1rem, env(safe-area-inset-bottom)); }
+/* outside the US there is no satellite radio panel: its neighbours fill the row */
+@media (min-width: 641px) { .sx[hidden] + .ble, .sx[hidden] ~ .net { grid-column: span 6; } }
 /* tablets and unfolded phones: two columns */
 @media (max-width: 1024px) {
   html { font-size: 14px; } .sky, .spec, .cells, .det, .net, .add { grid-column: 1 / -1; } .list, .ctl, .sx, .ble { grid-column: span 6; } .sky, .list, .ctl { order: -1; }

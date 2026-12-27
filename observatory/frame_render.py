@@ -71,7 +71,7 @@ def scene(state, sky, now, demo=False, paused=False):
     up = [dict(name=c["name"], g=c["g"], el=c["el"], az=c["az"], km=c["km"], tier=(c["heard"] or {}).get("tier"), trk=c["trk"]) for c in (sky or {}).get("up", ())]
     D = {}
     for r in state["sat_detection"]:
-        b = r.get("sib1"); k = ("s", b["enb_id"]) if b else ("m", r["pci"]); D[k] = dict(kind="sat" if b else "part", name=("DEMOSAT-%d" if demo else "STARLINK-%d") % b["enb_id"] if b else "Satellite cell %d" % r["pci"], what="SIB1 decoded" if b else "MIB decoded", more="1992.5 MHz", value="%.0f\u03c3" % r["mib_sigma"], tier="decoded", t=when(r["ts_utc"]))
+        b = r.get("sib1"); k = ("s", b["enb_id"]) if b else ("m", r["pci"]); D[k] = dict(kind="sat" if b else "part", name=("DEMOSAT-%d" if demo else "STARLINK-%d") % b["enb_id"] if b else "Satellite cell %d" % r["pci"], what="SIB1 decoded" if b else "MIB decoded", more="%.10g MHz" % r.get("fc_mhz", 1992.5), value="%.0f\u03c3" % r["mib_sigma"], tier="decoded", t=when(r["ts_utc"]))
     named = {(c["fc_mhz"], c["pci"]) for c in state["cell_sib1"]}
     for r in state["cell"]:
         sib = (r["fc_mhz"], r.get("pci")) in named; mib = r.get("tier") == "MIB"

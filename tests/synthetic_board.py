@@ -2,7 +2,7 @@
 """synthetic_board.py: an ESP32-C6 or ESP32-S3 that does not exist, behind a pseudo terminal. It speaks the text protocol of the firmware and computes its samples with samples/make_samples.py,
 also for timed bursts, so the complete live path can run without hardware. Used by tests/test_live_path.py and samples/make_demo_feed.py.
 Needs NumPy. Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
-import os, pathlib, pty, struct, sys, threading, time, tty, zlib
+import copy, math, os, pathlib, pty, struct, sys, threading, time, tty, zlib
 import numpy as np
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "samples"))
 import make_samples as M
@@ -10,18 +10,20 @@ PH = struct.Struct("<IIIHHHHhhBBBB")
 
 
 class SyntheticBoard:
-    def __init__(s, seed=1, sabotage=False, chip="esp32c6"):
-        s.chip, s.clk = chip, 160 if chip == "esp32c6" else 240; s.master, slave = pty.openpty(); tty.setraw(slave); s.port = os.ttyname(slave); s.slave = slave; s.g = np.random.default_rng(seed); s.mhz, s.ant, s.t, s.seq, s.commands = 2437, 0, 5.0, 0, []; s.nr = M.NR(); s.nr.MHZ = 1947.85; s.sabotage = sabotage; threading.Thread(target=s.serve, daemon=True).start()
+    def __init__(s, seed=1, sabotage=False, chip="esp32c6", sat=1992.5, tower=2142.0, nr=1947.85):
+        def at(c, mhz): c = copy.copy(c); c.mhz = mhz; return c
+        s.lo, s.sky, s.tower = math.floor(sat + 4.5), [at(c, sat) for c in M.SKY], at(M.TOWER, tower); s.LINES = [(tower, w, db) if f == 2142.0 else (f, w, db) for f, w, db in s.LINES]
+        s.chip, s.clk = chip, 160 if chip == "esp32c6" else 240; s.master, slave = pty.openpty(); tty.setraw(slave); s.port = os.ttyname(slave); s.slave = slave; s.g = np.random.default_rng(seed); s.mhz, s.ant, s.t, s.seq, s.commands = 2437, 0, 5.0, 0, []; s.nr = M.NR(); s.nr.MHZ = nr; s.sabotage = sabotage; threading.Thread(target=s.serve, daemon=True).start()
 
     def out(s, b):
         while b: b = b[os.write(s.master, b[:4096]):]
 
     def signal(s, t):
         if s.ant == 2: return 0
-        if s.mhz == 1997: return M.sky(t)
+        if s.mhz == s.lo: return sum(c(t, s.lo) for c in s.sky)
         z = 0
-        if abs(s.mhz - 2142) < 7: z = z + M.TOWER(t, s.mhz)
-        if s.mhz == 1948: z = z + s.nr(t, s.mhz)
+        if abs(s.mhz - s.tower.mhz) < 7: z = z + s.tower(t, s.mhz)
+        if abs(s.mhz - s.nr.MHZ) < 1: z = z + s.nr(t, s.mhz)
         if 2400 < s.mhz < 2484: ch = {2404: 37, 2428: 38, 2478: 39}.get(s.mhz); z = M.ble(t, s.mhz, int(t[0] * 1e6) % 2 ** 32, ch) if ch and s.g.random() < .5 else 0
         return z
 

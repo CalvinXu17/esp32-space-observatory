@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """test_network.py: the page, the pictures for photo frames, and the optional network. Off by default means off: with AGGREGATOR_URL empty no connection is made and no key is created. Then a round trip through a real
-collector on a free local port, the rounding of places, and everything the collector must refuse. Exit code 0 only if all holds. Pure standard library.
+collector on a free local port, the rounding of places, and everything the collector must refuse. Also the regions, and the one web page that may read when it is allowed to. Exit code 0 only if all holds. Pure standard library.
 Copyright (C) 2026 Keven Crick. SPDX-License-Identifier: GPL-3.0-only"""
 import copy, http.client, importlib.util, json, os, pathlib, random, re, socket, struct, subprocess, sys, tempfile, threading, time, zlib
 R = pathlib.Path(__file__).resolve().parent.parent; sys.path.insert(0, str(R / "observatory"))
-import federation, frame_render, server as page, settings
+import federation, frame_render, receiver, server as page, settings
+bands = receiver.bands
 schema = federation.schema
 spec = importlib.util.spec_from_file_location("collector_server", R / "collector/server.py"); collector = importlib.util.module_from_spec(spec); spec.loader.exec_module(collector)
 bad = []
@@ -30,6 +31,12 @@ with tempfile.TemporaryDirectory() as d:
     check("a foreign host name is refused", ask(port, "GET", "/api/state", Host="evil.example")[0] == 421); J = {"Content-Type": "application/json"}
     check("order: listen to a band", ask(port, "POST", "/api/rx/focus", '{"band":"2320-2345"}', **J)[0] == 200 and ask(port, "GET", "/api/state")[1]["focus"] == "2320-2345"); check("orders outside the list are refused", [ask(port, "POST", p, b, **J)[0] for p, b in (("/api/rx/focus", '{"band":"915"}'), ("/api/tx/send", "{}"), ("/api/rx/pause", '{"paused":1}'))] == [400, 404, 404])
     check("orders from another web page are refused", ask(port, "POST", "/api/rx/focus", '{"band":"auto"}', Origin="http://evil.example", **J)[0] == 403 and ask(port, "POST", "/api/rx/focus", '{"band":"auto"}')[0] == 403)
+    # 2'. a foreign web page: may read when it is named in the settings, may never give orders
+    def door(port, method, path, origin, body=None, **h):
+        """-> status, headers that open something to other pages"""
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=10); c.request(method, path, body, {"Origin": origin, **h}); r = c.getresponse(); r.read(); c.close(); return r.status, {k: v for k, v in r.getheaders() if k.startswith("Access-Control-") or k == "Vary"}
+    LTS = "https://listentospace.com"; FOUR = ("/api/state", "/api/sky", "/api/history?band=2400-2484", "/api/stations"); ASK = {"Access-Control-Request-Method": "GET", "Access-Control-Request-Private-Network": "true"}
+    check("no web page may read by default", cfg["ALLOW_WEB_ORIGIN"] == "" and all(door(port, "GET", p, LTS) == (200, {}) and door(port, "OPTIONS", p, LTS, **ASK) == (403, {}) for p in FOUR))
     # 2a. photo frames and the kiosk page
     for p, w in (("/kiosk", b"kiosk.js"), ("/kiosk.js", b"api/kiosk/config"), ("/manifest.webmanifest", None), ("/icon.svg", b"<svg"), ("/icon.png", b"\x89PNG")): s, b = ask(port, "GET", p); check("GET %s" % p, s == 200 and (b["display"] == "standalone" and b["background_color"] == "#000000" if w is None else w in b))
 
@@ -54,6 +61,23 @@ with tempfile.TemporaryDirectory() as d:
         port = int(m[1]); me = socket.gethostname().split(".")[0]; at = lambda h: ask(port, "GET", "/api/state", Host=h)[0]; check("on the network: reached by address and by its own name, not by a foreign one", [at(h) for h in ("192.0.2.7:%d" % port, me, me + ".local:%d" % port, "evil.example", me + ".evil.example")] == [200, 200, 200, 421, 421])
         o = lambda origin: ask(port, "POST", "/api/rx/focus", '{"band":"auto"}', Host="192.0.2.7:%d" % port, Origin=origin, **J)[0]; check("on the network: orders only from this page", [o("http://192.0.2.7:%d" % port), o("http://evil.example"), o("http://192.0.2.8:%d" % port)] == [200, 403, 403])
     q.terminate(); q.wait()
+    # 2c. --allow-listentospace, and what stays closed
+    q = subprocess.Popen([sys.executable, str(R / "observatory/server.py"), "--demo", "--port", "0", "--allow-listentospace", "--region", "eu"], stdout=subprocess.PIPE, text=True, env={**os.environ, "ALLOW_WEB_ORIGIN": "https://other.example"}); l = [q.stdout.readline() for _ in range(3)]; port = int(re.search(r":(\d+)/", l[0])[1]); check("it says who may read", LTS + " may read" in l[2])
+    OPEN = {"Access-Control-Allow-Origin": LTS, "Vary": "Origin", "Access-Control-Allow-Private-Network": "true"}; POST = {**ASK, "Access-Control-Request-Method": "POST"}; EVIL = ("https://evil.example", "http://listentospace.com", LTS + ".evil.com", "https://www.listentospace.com", LTS + ":8443", LTS + "/", "https://LISTENTOSPACE.com", "https://other.example", "null", "*", "")
+    check("listentospace.com may read four addresses", all(door(port, "GET", p, LTS) == (200, OPEN) for p in FOUR)); check("and gets a yes to its question", all(door(port, "OPTIONS", p, LTS, **ASK) == (200, {**OPEN, "Access-Control-Allow-Methods": "GET"}) for p in FOUR))
+    ORDERS = (("/api/rx/focus", '{"band":"2320-2345"}'), ("/api/rx/pause", '{"paused":true}'), ("/api/kiosk/config", '{"view":"sky"}'), ("/api/state", "{}")); before = ask(port, "GET", "/api/state")[1], ask(port, "GET", "/api/kiosk/config")[1]
+    check("it cannot give orders, not even ask to", all(door(port, "POST", p, LTS, b, **{"Content-Type": t}) == (403, {}) and door(port, "OPTIONS", p, LTS, **POST) == (403, {}) for p, b in ORDERS for t in ("application/json", "text/plain"))); after = ask(port, "GET", "/api/state")[1], ask(port, "GET", "/api/kiosk/config")[1]; check("and nothing has changed", [after[0][k] for k in ("focus", "paused")] == [before[0][k] for k in ("focus", "paused")] == ["auto", False] and after[1] == before[1])
+    check("nothing else is open to it", all(door(port, "GET", p, LTS)[1] == door(port, "OPTIONS", p, LTS, **ASK)[1] == {} for p in ("/", "/app.js", "/kiosk", "/api/kiosk/config", "/api/frame.png", "/api/state/", "/none")) and door(port, "GET", "/api/state", LTS, Host="evil.example") == (421, {}))
+    check("%d other origins are refused" % len(EVIL), all(door(port, "GET", "/api/state", e) == (200, {}) and door(port, "OPTIONS", "/api/state", e, **ASK) == (403, {}) for e in EVIL) and all(door(port, "POST", "/api/rx/focus", e, '{"band":"auto"}', **J) == (403, {}) for e in EVIL if e)); check("the page itself still gives orders", ask(port, "POST", "/api/rx/focus", '{"band":"2320-2345"}', Origin="http://127.0.0.1:%d" % port, **J)[0] == 200)
+    check("the synthetic recording keeps its own bands", "synthetic" in l[1] and before[0]["region"] == "US" and before[0]["choices"] == ["auto", "1992.5", *bands.REGIONS["US"]]); q.terminate(); q.wait()
+    # 2d. regions and frequencies
+    get = lambda **e: settings.load(e, root=pathlib.Path(d)); says = lambda k, v: refused(lambda: get(**{k: v}))
+    check("settings: US and 1992.5 MHz by default", (get()["REGION"], get()["SAT_FREQ_MHZ"]) == ("US", 1992.5) and [get(REGION=r)["REGION"] for r in ("EU", "apac", "")] == ["EU", "APAC", "US"] and get(REGION="us-east-1", OBSERVATORY_REGION="EU")["REGION"] == "EU" and get(SAT_FREQ_MHZ="2112.55")["SAT_FREQ_MHZ"] == 2112.55)
+    check("settings: nonsense is refused", all(says("REGION", v) for v in ("Mars", "us-east-1")) and all(says("SAT_FREQ_MHZ", v) for v in ("", "abc", "nan", "inf", "-1992.5", "1575.42", "2950")) and all(says("ALLOW_WEB_ORIGIN", v) for v in ("*", "null", "https://*", "https://*.listentospace.com", "http://listentospace.com", LTS + "/", LTS + ",https://evil.example", "https://a" + "@b.example", LTS + "\r\nX: 1", "listentospace.com", "http://localhost.evil.com")) and get(ALLOW_WEB_ORIGIN="http://localhost:3000")["ALLOW_WEB_ORIGIN"])
+    chips = ("esp32c6", "esp32s3", "esp32", "?"); us = ["2400-2484", "1930-1990", "2110-2180", "2200-2290", "2320-2345", "2496-2690", "5745-5825"]; check("US: bands and sweeps as ever, on every chip", bands.heard_by("esp32c6") == us and bands.heard_by("esp32s3") == us[:-1] and all(bands.fit(k, c) == bands.BANDS[k] for k in us for c in chips) and receiver.Orders().BANDS == ("auto", "1992.5", *us) and receiver.SEARCH["US"] == [1936, 1948, 1960, 1972, 1984, 2116, 2128, 2140, 2152, 2164, 2176, 2355, *range(2502, 2684, 12)])
+    check("EU and APAC: their bands", bands.heard_by("esp32c6", "EU") == ["2400-2484", "1805-1880", "2110-2170", "2200-2290", "2620-2690"] and bands.heard_by("esp32s3", "APAC") == ["2400-2484", "1805-1880", "2110-2170", "2300-2400", "2496-2690"] and set(sum(bands.REGIONS.values(), ())) == set(bands.BANDS) == set(schema.BANDS))
+    F = {(k, c): bands.fit(k, c) for k in bands.BANDS for c in chips if bands.BANDS[k][-1] == 1}; check("no sweep leaves the range of the chip, none has a hole, all are as wide as their name unless the chip ends it", all(a * 1000 <= f[4] and f[4] + f[5] * (f[6] - 1) + 500 <= z * 1000 and a <= f[2] <= z and f[4] / 1000 - 17 < f[9] and f[9] + f[10] * (f[11] - 1) < (f[4] + f[5] * (f[6] - 1)) / 1000 + 17 for (k, c), f in F.items() for a, z in [bands.reach(c)]) and [(f[9], f[9] + f[10] * (f[11] - 1)) for f in (F["1805-1880", c] for c in chips[:2])] == [(1805, 1880), (1830, 1880)])
+    check("every part of a cellular band is searched for cells", all(any(abs(lo - f) <= 6.9 for lo in receiver.SEARCH[r]) for r in ("EU", "APAC") for a, z, _ in receiver.CELLULAR[r] for f in range(a + 3, z - 2)))
     # 3. places
     g = random.Random(1); far = 0
     for _ in range(20000): a, o = g.uniform(-90, 90), g.uniform(-180, 180); x, y = schema.to_grid(a, o, "grid"); far = max(far, abs(x - a), abs(y - o)); assert schema.to_grid(x, y, "grid") == [x, y]

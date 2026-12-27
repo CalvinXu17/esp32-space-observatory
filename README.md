@@ -35,6 +35,20 @@ You need a **Seeed XIAO ESP32-C6** (the antenna switch commands are made for it)
 2. **Settings:** `cp .env.example .env`, then set `LAT`, `LON` and `SERIAL_PORT`. They stay on your computer.
 3. **Start:** `python3 observatory/server.py`, then open http://127.0.0.1:8080/
 
+### Outside the US: choose your region
+```bash
+python3 observatory/server.py --region EU          # or REGION=EU in .env; US is the default
+```
+| `REGION` | Cellular bands in the panoramas and the search for LTE and 5G towers | Besides |
+|---|---|---|
+| `US` | 1930 to 1990, 2110 to 2180, 2496 to 2690 MHz | 2.4 GHz, S-band 2200 to 2290 MHz, satellite radio 2.33 GHz, 5.8 GHz |
+| `EU` (ITU Region 1) | Band 3: 1805 to 1880, Band 1: 2110 to 2170, Band 7: 2620 to 2690 MHz | 2.4 GHz, S-band 2200 to 2290 MHz |
+| `APAC` (ITU Region 3) | Band 3, Band 1, Band 40: 2300 to 2400, Band 41: 2496 to 2690 MHz | 2.4 GHz |
+
+An ESP32-S3 tunes from 1830 MHz on, so it shows Band 3 as 1830 to 1880 MHz. With a Flipper Zero add `--region EU` to its command, too: 433.92 and 868.35 MHz instead of the four ISM channels.
+
+**What is not known yet:** the bands of `EU` and `APAC` are tested with synthetic signals only, their gain settings have not been tried on the air. LTE towers are decoded in bands with separate uplink (FDD), so not in Bands 40 and 41; 5G is found there. **Satellites have been decoded only on 1992.5 MHz over the US.** Where Direct to Cell uses another frequency, set `SAT_FREQ_MHZ`, for example `SAT_FREQ_MHZ=2112.55`; it must be an LTE carrier 5 MHz wide, and after an update of this repository the decoders have to be built again (`make -C decoders`). In a band that ground towers use as well, a tower on that same frequency would look like a satellite: look for a Doppler shift that changes. Reports from other regions are very welcome.
+
 ### Headless: open the page from another computer
 By default only the computer that runs it can open the page. On a Raspberry Pi or a Linux box without a screen:
 ```bash
@@ -48,6 +62,12 @@ Then open `http://ADDRESS-OF-THAT-COMPUTER:8080/`, or `http://its-name.local:808
 Open `/kiosk` on an old tablet, or point an e-ink frame, Home Assistant or a $14 ESP32 display at `/api/frame.png` or `/api/frame.bmp`. Layout, colours and pace of all of them are set in the panel **Photo frame / kiosk** at the bottom of the main page. It works with `--demo`, too. How, and which cheap displays to hack: [`docs/PHOTO_FRAME.md`](docs/PHOTO_FRAME.md).
 
 The main page itself fits phones, foldables and tablets; *Add to Home Screen* makes it look like an app.
+
+### Let listentospace.com show your station (optional, off by default)
+```bash
+python3 observatory/server.py --allow-listentospace     # or ALLOW_WEB_ORIGIN=https://listentospace.com in .env
+```
+Then the page https://listentospace.com, opened in a browser on the same computer, may read `/api/state`, `/api/sky`, `/api/history` and `/api/stations` of your receiver. No other page may, and none can give orders: pausing, choosing a band and all settings stay with the page of the receiver itself. **`/api/state` holds the exact place of your antenna and everything that was decoded**, so switch this on only if you trust that page. Chromium 151 asks for permission first; other browsers have not been tried, and some may not allow it at all.
 
 ### With a Flipper Zero (optional)
 It adds what the ESP32 cannot tune to: 400 to 406 MHz, 435 to 438 MHz and the ISM bands below 1 GHz. No custom firmware, receive only:

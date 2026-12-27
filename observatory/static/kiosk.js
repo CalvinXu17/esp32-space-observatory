@@ -51,7 +51,7 @@ function rows(sel, L, empty) {
 }
 function decodes() {
   const M = new Map(), demo = S.mode === 'demo', sib = new Set(S.cell_sib1.map(c => `${c.fc_mhz} ${c.pci}`)), add = (k, order, t, r) => M.set(k, [now() - Date.parse(t) > 6e5, order, -Date.parse(t), r(age(t) + ' ago')]);
-  for (const r of S.sat_detection) { const b = r.sib1; add(b ? `s${b.enb_id}` : `m${r.pci}`, b ? 0 : 4, r.ts_utc, a => ['decoded', b ? `${demo ? 'DEMOSAT' : 'STARLINK'}-${b.enb_id}` : `Satellite cell ${r.pci}`, `${b ? 'SIB1' : 'MIB'} decoded \u00B7 1992.5 MHz`, `${r.mib_sigma.toFixed(0)}\u03C3`, a]); }
+  for (const r of S.sat_detection) { const b = r.sib1; add(b ? `s${b.enb_id}` : `m${r.pci}`, b ? 0 : 4, r.ts_utc, a => ['decoded', b ? `${demo ? 'DEMOSAT' : 'STARLINK'}-${b.enb_id}` : `Satellite cell ${r.pci}`, `${b ? 'SIB1' : 'MIB'} decoded \u00B7 ${r.fc_mhz ?? 1992.5} MHz`, `${r.mib_sigma.toFixed(0)}\u03C3`, a]); }
   for (const r of S.cell) { const s = sib.has(`${r.fc_mhz} ${r.pci}`), m = r.tier === 'MIB'; add(`c${r.tech} ${r.fc_mhz} ${r.pci}`, 2, r.ts_utc, a => [s || m ? 'decoded' : 'carrier', `${r.tech} tower`, `${s ? 'SIB1 decoded' : m ? 'MIB decoded' : 'sync only'} \u00B7 ${r.fc_mhz.toFixed(1)} MHz`, r.snr_db == null ? '' : `${r.snr_db.toFixed(0)} dB`, a]); }
   const P = S.ble.filter(r => r.crc_ok); if (P.length) add('b', 3, P.at(-1).ts_utc, a => ['decoded', 'Bluetooth LE', `advertising \u00B7 channel ${P.at(-1).channel}`, `${P.reduce((n, r) => n + r.crc_ok, 0)} pkt`, a]);
   for (const signal of [true, false]) { const r = S.addon.filter(r => r.value && !!r.tier === signal).at(-1); if (r) add(`x${signal}`, 1, r.ts_utc, a => [r.tier, r.title, `${{ decoded: 'decoded', carrier: 'received' }[r.tier] || 'measured'} \u00B7 ${r.source}`, r.value, a]); }

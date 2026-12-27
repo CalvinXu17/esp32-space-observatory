@@ -1,10 +1,16 @@
 # ESP32 Space Observatory
 
-**[ListenToSpace.com](https://listentospace.com/)** is a free, browser-based satellite viewer. It opens at **1× real time**. Choose a place in **My Sky Cone** to see predicted passes and visibility from public orbits; no receiver is needed. Your precise browser location stays in the tab.
+**[ListenToSpace.com](https://listentospace.com/)** is a free satellite viewer. It opens at **1× real time**.
 
-**Founding Receiver · Keven Crick** is a separate, opt-in, one-way public feed. It shows rounded band-floor measurements with UTC freshness. Those band measurements don't identify spacecraft. A separate **Received** badge marks a recent, actual receive-only SIB1 decode matched to a spacecraft’s public catalog orbit. It is not a prediction or evidence of reception at the spacecraft’s current position. Expired decodes disappear, and the badges are hidden during time preview. The feed does not publish the receiver’s location or give viewers access to the receiver.
+**Watch live readings from Keven Crick’s receiver.** Anyone can view this feed. It isn’t a sign-up or a connection to your own station. Keven chose to share readings from his receiver.
 
-**Community contributions are closed.** The default-on **Network** layer is intentionally empty: there are no published anonymous reporting areas or community spacecraft detections. A separately run [self-hosted collector](collector/README.md) does not submit to ListenToSpace.com.
+*Founding Receiver: Keven Crick.*
+
+- **Explore the sky** — Choose a place in **My Sky Cone** to see predicted passes. No sign-up or receiver needed. Your precise browser location stays in the tab.
+- **Connect your own receiver** — Optionally view your station’s spectrum over a private, local connection. This does not share your station publicly.
+- **Share your station** — Community contributions are **not open**. The Network layer currently has no public reporting areas or community detections. A [self-hosted collector](collector/README.md) does not submit to ListenToSpace.com.
+
+The public receiver feed shows rounded band-floor measurements with UTC freshness. Those readings don’t identify spacecraft. A separate **Received** badge marks a recent, actual receive-only SIB1 decode matched to a public orbit. It doesn’t mean the signal was received at the craft’s current position. Badges expire and are hidden during time preview. The feed does not publish the station’s location or give viewers access to the receiver.
 
 An ESP32-C6 and a window antenna received and decoded Starlink Direct to Cell broadcasts in the US. This repository contains the receive-only firmware extension, decoders and observatory.
 
